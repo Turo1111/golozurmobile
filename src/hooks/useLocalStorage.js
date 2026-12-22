@@ -42,6 +42,18 @@ export const readStorage = async (key, defaultValue = null) => {
   }
 };
 
+// Función para eliminar una clave del storage desde fuera de React
+// (misma notificación a oyentes que clearData del hook, para que los componentes
+// montados no queden con datos viejos en memoria).
+export const clearStorage = async (key) => {
+  try {
+    await AsyncStorage.removeItem(key);
+    notifyListeners(key, null);
+  } catch (error) {
+    console.error('Error clearing storage:', error);
+  }
+};
+
 const useLocalStorage = (initialValue, key) => {
   const [data, setData] = useState(initialValue);
 

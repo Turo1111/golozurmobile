@@ -10,7 +10,12 @@ export default function Loading({ text = '' }) {
   const loading = useAppSelector(getLoading);
 
   useEffect(() => {
-    Animated.loop(
+    if (!loading.open) {
+      scaleValue.setValue(1);
+      return undefined;
+    }
+
+    const loop = Animated.loop(
       Animated.sequence([
         Animated.timing(scaleValue, {
           toValue: 1.15,
@@ -25,8 +30,17 @@ export default function Loading({ text = '' }) {
           useNativeDriver: true,
         })
       ])
-    ).start();
-  }, [scaleValue]);
+    );
+    loop.start();
+
+    // Stop the loop when the modal is hidden. On web the JS-driven loop never ends and keeps an
+    // InteractionManager handle alive, which blocks VirtualizedList updates (FlatList scroll and
+    // onEndReached stop loading more items).
+    return () => {
+      loop.stop();
+      scaleValue.setValue(1);
+    };
+  }, [loading.open, scaleValue]);
 
   return (
     <Modal

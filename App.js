@@ -2,16 +2,18 @@ import React, { useEffect, useState } from 'react';
 import { StatusBar } from 'expo-status-bar';
 import { Provider } from 'react-redux';
 import { NavigationContainer } from '@react-navigation/native';
-import { LogBox } from 'react-native';
+import { LogBox, View } from 'react-native';
 import { useFonts } from 'expo-font';
 import * as SplashScreen from 'expo-splash-screen';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 // Import App Navigation
 import NavigationStack from './src/navigation/NavigationStack';
+import { navigationRef } from './src/navigation/navigationRef';
 import Loading from './src/components/Loading';
 import Alert from './src/components/Alert';
 import ThermalReceiptRenderer from './src/components/ThermalReceiptRenderer';
+import DevOfflineToggle from './src/components/DevOfflineToggle';
 
 // Import Store
 import { store } from './src/redux/store';
@@ -75,12 +77,15 @@ export default function App() {
       <StatusBar style='light' />
       <Provider store={store}>
         <OfflineProvider>
-          <NavigationContainer>
-            <NavigationStack />
-            <Loading />
-            <Alert />
-            <ThermalReceiptRenderer />
-          </NavigationContainer>
+          <View style={{ flex: 1 }}>
+            <NavigationContainer ref={navigationRef}>
+              <NavigationStack />
+              <Loading />
+              <Alert />
+              <ThermalReceiptRenderer />
+            </NavigationContainer>
+            <DevOfflineToggle />
+          </View>
         </OfflineProvider>
       </Provider>
     </SafeAreaProvider>

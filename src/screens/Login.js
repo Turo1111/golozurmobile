@@ -79,7 +79,7 @@ export default function Login({ navigation }) {
             }
             return
         }
-        if (userLocalStorage !== undefined && userLocalStorage !== '') {
+        if (userLocalStorage !== undefined && userLocalStorage !== null && userLocalStorage !== '') {
             isLogIn()
         }
 

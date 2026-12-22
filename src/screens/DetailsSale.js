@@ -1,5 +1,6 @@
 import { FlatList, Platform, Pressable, StyleSheet, Text, View, ScrollView } from 'react-native'
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useRef, useState } from 'react'
+import { useFocusEffect } from '@react-navigation/native';
 import { useAppDispatch, useAppSelector } from '../redux/hook';
 import { getUser } from '../redux/userSlice';
 import apiClient from '../utils/client';
@@ -40,6 +41,8 @@ export default function DetailsSale({ route, navigation }) {
   const [showAllProducts, setShowAllProducts] = useState(false)
   const dispatch = useAppDispatch();
   const { hasPermission: hasPermissionEditSale, isLoading: isLoadingEditSale } = usePermissionCheck('update_sale', () => { })
+  // CCA-MOB-01: resolving delivery/payment is administrator-only, guarded by its own permission.
+  const { hasPermission: hasPermissionResolveDelivery } = usePermissionCheck('resolve_current_account', () => { })
   const [openAlertDelete, setOpenAlertDelete] = useState(false)
   const [mapVisible, setMapVisible] = useState(false)
 
@@ -63,6 +66,22 @@ export default function DetailsSale({ route, navigation }) {
   useEffect(() => {
     getDetails()
   }, [user, userStorage])
+
+  // Going back from the delivery screen leaves this one mounted with the pre-delivery state,
+  // so the sale would keep saying "Pendiente de entrega" after it was already delivered.
+  // Refetch on focus, skipping the first focus because mount already loaded it.
+  const getDetailsRef = useRef(getDetails)
+  getDetailsRef.current = getDetails
+  const firstFocusRef = useRef(true)
+  useFocusEffect(
+    useCallback(() => {
+      if (firstFocusRef.current) {
+        firstFocusRef.current = false
+        return
+      }
+      getDetailsRef.current()
+    }, [])
+  )
 
   useEffect(() => {
     const socket = io(DB_HOST)
@@ -254,7 +273,21 @@ export default function DetailsSale({ route, navigation }) {
                 </View>
                 <Text style={[styles.infoValue, { color: details.r.estado === 'Cancelado' ? '#FF6B6B' : '#252525' }]}>{details.r.cliente}</Text>
                 <Text style={styles.infoSubtext}>Cliente frecuente</Text>
-                <Text style={[styles.infoSubtext, { color: details.r.estado === 'Cancelado' ? '#FF6B6B' : '#252525' }]}>{details.r.estado}</Text>
+                {details.r.estado === 'Cancelado' && (
+                  <Text style={[styles.infoSubtext, { color: '#FF6B6B' }]}>{details.r.estado}</Text>
+                )}
+                {details.r.deliveryStatus !== undefined && (
+                  <>
+                    <Text style={styles.infoSubtext}>
+                      {details.r.deliveryStatus === 'delivered' ? 'Entregada' : 'Pendiente de entrega'}
+                    </Text>
+                    <Text style={styles.infoSubtext}>
+                      {details.r.paymentStatus === 'paid'
+                        ? 'Pagada'
+                        : details.r.paymentStatus === 'partial' ? 'Pago parcial' : 'Pendiente de pago'}
+                    </Text>
+                  </>
+                )}
               </View>
 
               <View style={styles.infoColumn}>
@@ -317,6 +350,32 @@ export default function DetailsSale({ route, navigation }) {
                     <FontAwesome name='trash' size={22} color='#FF6B6B' />
                   </TouchableOpacity>
                 </View>
+              </View>
+            )
+          }
+
+          {
+            hasPermissionResolveDelivery && details.r.deliveryStatus === 'pending' && (
+              <View style={styles.infoCard}>
+                <View style={styles.infoRow}>
+                  <View style={styles.infoColumn}>
+                    <View style={[styles.iconLabelContainer, { marginBottom: 0 }]}>
+                      <View style={[styles.iconContainer, { backgroundColor: '#E6F0FF' }]}>
+                        <Icon name="truck" size={16} color="#3b82f6" />
+                      </View>
+                      <Text style={styles.infoLabel}>Entrega pendiente</Text>
+                    </View>
+                  </View>
+                </View>
+                <Text style={styles.deliveryHint}>
+                  Registrá la entrega y el cobro para actualizar la cuenta corriente.
+                </Text>
+                <TouchableOpacity
+                  style={styles.deliveryButton}
+                  onPress={() => navigation.navigate('RegisterDelivery', { id })}
+                >
+                  <Text style={styles.deliveryButtonText}>Registrar entrega</Text>
+                </TouchableOpacity>
               </View>
             )
           }
@@ -435,6 +494,27 @@ const styles = StyleSheet.create({
   actionButton: {
     padding: 8,
     borderRadius: 10,
+  },
+  deliveryHint: {
+    paddingHorizontal: 20,
+    paddingBottom: 12,
+    color: '#6b7280',
+    fontSize: 13,
+  },
+  deliveryButton: {
+    marginHorizontal: 20,
+    marginBottom: 18,
+    minHeight: 48,
+    borderRadius: 12,
+    backgroundColor: '#3b82f6',
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 16,
+  },
+  deliveryButtonText: {
+    color: '#fff',
+    fontSize: 15,
+    fontWeight: '700',
   },
   infoRow: {
     flexDirection: 'row',

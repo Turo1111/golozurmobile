@@ -1,5 +1,5 @@
 import { ActivityIndicator, FlatList, StyleSheet, Text, View } from 'react-native'
-import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { clearUser, getUser } from '../redux/userSlice';
 import { clearLoading, setLoading } from '../redux/loadingSlice';
 import { useAppDispatch, useAppSelector } from '../redux/hook';
@@ -22,6 +22,7 @@ import ListModeSwitch from '../components/ListModeSwitch';
 import useSalesListController from '../hooks/useSalesListController';
 import useThermalPrintWorkflow from '../hooks/useThermalPrintWorkflow';
 import ThermalPrintModal from '../components/ThermalPrintModal';
+import { OfflineContext } from '../context.js/contextOffline';
 
 const decodeJWT = (token) => {
   try {
@@ -93,9 +94,23 @@ export default function Sale({ navigation }) {
 
   const [offline, setOffline] = useState(false)
 
-  const { data: saleStorage } = useLocalStorage([], 'saleStorage')
+  const {
+    sales: queuedSales,
+    syncing: syncingQueuedSales,
+    nextSyncAt,
+    lastSyncFailed,
+    syncNow,
+  } = useContext(OfflineContext) || {};
 
   const [sales, setSales] = useState([]);
+
+  // The offline provider owns the queue (create + sync). Mirror its state into the local list
+  // so a successful sync removes the sale from "Sin Sincronizar" immediately.
+  useEffect(() => {
+    if (Array.isArray(queuedSales)) {
+      setSales(queuedSales);
+    }
+  }, [queuedSales]);
 
   const reloadLocalSales = useCallback(async () => {
     try {
@@ -167,6 +182,31 @@ export default function Sale({ navigation }) {
       handleServerListError(error, 'error refreshing sales')
     }
   }, [consumeRealtime, handleServerListError, refresh, reloadLocalSales, salesListState.pendingRealtimeCount, showLocal])
+
+  // Countdown to the next automatic sync attempt while viewing "Sin Sincronizar".
+  const [nowTs, setNowTs] = useState(() => Date.now())
+
+  useEffect(() => {
+    if (!showLocal) return undefined
+    setNowTs(Date.now())
+    const id = setInterval(() => setNowTs(Date.now()), 1000)
+    return () => clearInterval(id)
+  }, [showLocal])
+
+  const secondsUntilSync = nextSyncAt
+    ? Math.max(0, Math.ceil((nextSyncAt - nowTs) / 1000))
+    : null
+  const countdownLabel = secondsUntilSync === null
+    ? '--:--'
+    : `${String(Math.floor(secondsUntilSync / 60)).padStart(2, '0')}:${String(secondsUntilSync % 60).padStart(2, '0')}`
+
+  const handleSyncNow = useCallback(async () => {
+    if (syncingQueuedSales || !syncNow) return
+    const result = await syncNow()
+    if (result && result.synced > 0) {
+      refreshSalesList().catch(() => {})
+    }
+  }, [syncingQueuedSales, syncNow, refreshSalesList])
 
   const scrollCurrentListToTop = useCallback((animated = true) => {
     const currentListRef = showLocal ? localListRef.current : serverListRef.current
@@ -390,7 +430,7 @@ export default function Sale({ navigation }) {
 
   const filteredLocalSales = useMemo(() => {
     const term = (search.value || '').toString().toLowerCase();
-    const source = saleStorage?.length ? saleStorage : sales
+    const source = Array.isArray(sales) ? sales : []
 
     if (!term) return [...source].reverse();
     try {
@@ -400,7 +440,7 @@ export default function Sale({ navigation }) {
     } catch {
       return [...source].reverse();
     }
-  }, [saleStorage, sales, search.value]);
+  }, [sales, search.value]);
 
   const serverListEmptyComponent = useMemo(() => {
     if (salesListState.status === 'initial-loading') {
@@ -615,6 +655,44 @@ export default function Sale({ navigation }) {
             </View> :
           <View style={{ flex: 1, paddingHorizontal: 15, paddingTop: 10 }}>
             <Text style={styles.offlineMessage}>Listando ventas locales</Text>
+            {filteredLocalSales.length > 0 && (
+              <View style={styles.syncCard}>
+                <View style={styles.syncInfo}>
+                  <View style={styles.syncTitleRow}>
+                    <Icon name="clock" size={15} color="#92400e" />
+                    <Text style={styles.syncTitle}>
+                      {syncingQueuedSales
+                        ? 'Sincronizando ventas…'
+                        : lastSyncFailed
+                          ? 'No se pudo sincronizar. Próximo intento en'
+                          : 'Próximo intento de sincronización en'}
+                    </Text>
+                  </View>
+                  {!syncingQueuedSales && (
+                    <Text style={styles.syncTimer}>{countdownLabel}</Text>
+                  )}
+                  <Text style={styles.syncCount}>
+                    {filteredLocalSales.length === 1
+                      ? '1 venta pendiente de sincronizar'
+                      : `${filteredLocalSales.length} ventas pendientes de sincronizar`}
+                  </Text>
+                </View>
+                <TouchableOpacity
+                  accessibilityRole="button"
+                  accessibilityLabel="Intentar sincronizar ventas pendientes"
+                  style={[styles.syncButton, syncingQueuedSales && styles.syncButtonDisabled]}
+                  onPress={handleSyncNow}
+                  disabled={syncingQueuedSales}
+                >
+                  {syncingQueuedSales
+                    ? <ActivityIndicator size="small" color="#fff" />
+                    : <Icon name="refresh-cw" size={15} color="#fff" />}
+                  <Text style={styles.syncButtonText}>
+                    {syncingQueuedSales ? 'Sincronizando…' : 'Intentar sincronizar'}
+                  </Text>
+                </TouchableOpacity>
+              </View>
+            )}
             <FlatList
               ref={localListRef}
               style={{ flex: 1 }}
@@ -738,6 +816,62 @@ const styles = StyleSheet.create({
     marginVertical: 8,
     textAlign: 'center',
     fontWeight: '500',
+  },
+  syncCard: {
+    backgroundColor: '#fff7ed',
+    borderColor: '#fed7aa',
+    borderWidth: 1,
+    borderRadius: 14,
+    padding: 12,
+    marginHorizontal: 10,
+    marginBottom: 8,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 10,
+  },
+  syncInfo: {
+    flex: 1,
+    gap: 2,
+  },
+  syncTitleRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+  },
+  syncTitle: {
+    flex: 1,
+    color: '#92400e',
+    fontSize: 13,
+    fontWeight: '700',
+  },
+  syncTimer: {
+    color: '#b45309',
+    fontSize: 22,
+    fontWeight: '700',
+    letterSpacing: 1,
+  },
+  syncCount: {
+    color: '#92400e',
+    fontSize: 12,
+  },
+  syncButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    backgroundColor: '#b45309',
+    borderRadius: 12,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+    minHeight: 44,
+  },
+  syncButtonDisabled: {
+    opacity: 0.6,
+  },
+  syncButtonText: {
+    color: '#fff',
+    fontSize: 13,
+    fontWeight: '700',
   },
   modeSwitchContainer: {
     alignItems: 'center',

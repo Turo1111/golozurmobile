@@ -28,6 +28,11 @@ import StatsHome from '../screens/StatsHome';
 import UserStats from '../screens/UserStats';
 import UserStatsDetails from '../screens/UserStatsDetails';
 import Settings from '../screens/Settings';
+import RegisterDelivery from '../screens/RegisterDelivery';
+import CurrentAccounts from '../screens/CurrentAccounts';
+import CurrentAccountDetail from '../screens/CurrentAccountDetail';
+import RegisterPayment from '../screens/RegisterPayment';
+import PendingSales from '../screens/PendingSales';
 import WhatsappHome from '../screens/WhatsappHome';
 import WhatsappServiceConfig from '../screens/WhatsappServiceConfig';
 import WhatsappGroupForm from '../screens/WhatsappGroupForm';
@@ -48,6 +53,11 @@ export default function NavigationStack() {
       <Stack.Screen name='EditProduct' component={EditProduct} options={{ headerShown: false }} />
       <Stack.Screen name='DetailsProduct' component={DetailsProduct} options={{ headerShown: false }} />
       <Stack.Screen name='DetailsSale' component={DetailsSale} options={{ headerShown: false }} />
+      <Stack.Screen name='RegisterDelivery' component={RegisterDelivery} options={{ headerShown: false }} />
+      <Stack.Screen name='CurrentAccounts' component={CurrentAccounts} options={{ headerShown: false }} />
+      <Stack.Screen name='CurrentAccountDetail' component={CurrentAccountDetail} options={{ headerShown: false }} />
+      <Stack.Screen name='RegisterPayment' component={RegisterPayment} options={{ headerShown: false }} />
+      <Stack.Screen name='PendingSales' component={PendingSales} options={{ headerShown: false }} />
       <Stack.Screen name='Users' component={Users} options={{ headerShown: false }} />
       <Stack.Screen name='NewUser' component={NewUser} options={{ headerShown: false }} />
       <Stack.Screen name='Roles' component={Roles} options={{ headerShown: false }} />

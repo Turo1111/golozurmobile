@@ -1,4 +1,4 @@
-import { createContext, useEffect, useState } from "react";
+import { createContext, useCallback, useEffect, useRef, useState } from "react";
 import apiClient from "../utils/client";
 import useLocalStorage from "../hooks/useLocalStorage";
 import { useAppDispatch, useAppSelector } from "../redux/hook";
@@ -9,6 +9,27 @@ import { setAlert } from "../redux/alertSlice";
 
 export const OfflineContext = createContext();
 
+// Time between automatic sync attempts for queued sales.
+export const SYNC_RETRY_MS = 30000;
+
+const saveDataStorage = async (value, key) => {
+  try {
+    const jsonValue = JSON.stringify(value);
+    await AsyncStorage.setItem(key, jsonValue);
+  } catch (e) {
+  }
+};
+
+const getDataStorage = async (key) => {
+  try {
+    const jsonValue = await AsyncStorage.getItem(key);
+    return jsonValue ? JSON.parse(jsonValue) : [];
+  } catch (error) {
+    console.error('Error getting data from storage:', error);
+    return [];
+  }
+};
+
 export const OfflineProvider = ({ children }) => {
 
   const dispatch = useAppDispatch();
@@ -16,77 +37,141 @@ export const OfflineProvider = ({ children }) => {
   const { data: userStorage } = useLocalStorage([], 'user')
   const [sales, setSales] = useState([]);
   const [offline, setOffline] = useState(false)
+  const [syncing, setSyncing] = useState(false)
+  const [nextSyncAt, setNextSyncAt] = useState(null)
+  const [lastSyncFailed, setLastSyncFailed] = useState(false)
+  const syncingRef = useRef(false)
+  const syncTimerRef = useRef(null)
 
-  const saveDataStorage = async (value, key) => {
-    try {
-      const jsonValue = JSON.stringify(value);
-      await AsyncStorage.setItem(key, jsonValue);
-    } catch (e) {
+  // CCA-MOB-05 / D45: each queued sale is confirmed on its own and removed only after the
+  // server acknowledges it. A failure keeps the rest queued instead of discarding the whole
+  // array, and a retry is safe because the sale carries a stable clientOperationId.
+  const syncPendingSales = useCallback(async () => {
+    if (syncingRef.current) {
+      return { synced: 0, failed: 0, skipped: true };
     }
-  };
 
-  const getDataStorage = async (key) => {
-    try {
-      const jsonValue = await AsyncStorage.getItem(key);
-      return jsonValue ? JSON.parse(jsonValue) : [];
-    } catch (error) {
-      console.error('Error getting data from storage:', error);
-      return [];
-    }
-  };
+    syncingRef.current = true;
+    setSyncing(true);
 
-  const clearDataStorage = async (key) => {
     try {
-      await AsyncStorage.removeItem(key)
-    } catch (e) {
+      const saleStorage = await getDataStorage('saleStorage');
+      const queued = Array.isArray(saleStorage) ? saleStorage : [];
+
+      if (queued.length === 0) {
+        setSales([]);
+        setLastSyncFailed(false);
+        return { synced: 0, failed: 0 };
+      }
+
+      const headers = { Authorization: `Bearer ${user?.token || userStorage?.token}` };
+      const stillQueued = [];
+      let synced = 0;
+
+      for (const sale of queued) {
+        try {
+          await apiClient.post('/sale', sale, { headers });
+          synced += 1;
+        } catch (e) {
+          console.log('error post sale', e?.response?.status || e?.message);
+          stillQueued.push(sale);
+        }
+      }
+
+      await saveDataStorage(stillQueued, 'saleStorage');
+      setSales(stillQueued);
+      setLastSyncFailed(stillQueued.length > 0);
+      return { synced, failed: stillQueued.length };
+    } finally {
+      syncingRef.current = false;
+      setSyncing(false);
     }
-  };
+  }, [user?.token, userStorage?.token]);
+
+  // Manual attempt ("Intentar sincronizar"): runs now and restarts the countdown.
+  const syncNow = useCallback(async () => {
+    if (syncTimerRef.current) {
+      clearTimeout(syncTimerRef.current);
+      syncTimerRef.current = null;
+    }
+
+    const result = await syncPendingSales();
+    setNextSyncAt(Date.now() + SYNC_RETRY_MS);
+    return result;
+  }, [syncPendingSales]);
 
   const setModeOffline = async () => {
     const newOfflineState = !offline;
     setOffline(newOfflineState); // Cambio el estado de la conexión a offline
     await AsyncStorage.setItem('offlineStorage', JSON.stringify(newOfflineState));
 
-    const saleStorage = await getDataStorage('saleStorage')
-
     if (newOfflineState) {
       return;
     }
 
-    if (sales.length > 0 || saleStorage.length > 0) {
-      let newSales = [];
-      if (sales.length > 0) {
-        newSales = sales
-      } else {
-        newSales = saleStorage
+    dispatch(setLoading({
+      message: `Guardando ventas`
+    }));
+
+    try {
+      const result = await syncPendingSales();
+      if (result.failed > 0) {
+        dispatch(setAlert({
+          message: `${result.failed} venta(s) no se pudieron guardar. Siguen pendientes de sincronizar.`,
+          type: 'error'
+        }));
       }
-      dispatch(setLoading({
-        message: `Guardando ventas`
-      }))
-      apiClient.post('/sale/multiple', newSales, {
-        headers: {
-          Authorization: `Bearer ${user.token || userStorage.token}`
-        }
-      })
-        .then((r) => {
-          clearDataStorage('saleStorage')
-          setSales([])
-          dispatch(clearLoading())
-        })
-        .catch((e) => { console.log('error post sale multiple', e); dispatch(clearLoading()) })
+    } finally {
+      dispatch(clearLoading());
     }
   }
 
   const createSale = async (saleData) => {
     try {
-      const updatedSales = [...sales, saleData];
-      saveDataStorage(updatedSales, 'saleStorage')
-      /* setSales(updatedSales); */
+      // Read the queue from storage instead of the in-memory state: two offline sales created
+      // in the same session must accumulate, not overwrite each other.
+      const current = await getDataStorage('saleStorage');
+      const updatedSales = [...current, saleData];
+      await saveDataStorage(updatedSales, 'saleStorage');
+      setSales(updatedSales);
+      setLastSyncFailed(false);
     } catch (e) {
       console.error('Error creating sale:', e);
       throw e;
     }
   };
+
+  // Auto-sync loop: while queued sales exist, try again every SYNC_RETRY_MS. nextSyncAt is
+  // exposed so the Sales screen can show the remaining time until the next attempt.
+  useEffect(() => {
+    if (sales.length === 0) {
+      setNextSyncAt(null);
+      setLastSyncFailed(false);
+      return undefined;
+    }
+
+    if (syncing) {
+      return undefined;
+    }
+
+    if (nextSyncAt === null) {
+      setNextSyncAt(Date.now() + SYNC_RETRY_MS);
+      return undefined;
+    }
+
+    const delay = Math.max(0, nextSyncAt - Date.now());
+    syncTimerRef.current = setTimeout(() => {
+      syncTimerRef.current = null;
+      syncNow();
+    }, delay);
+
+    return () => {
+      if (syncTimerRef.current) {
+        clearTimeout(syncTimerRef.current);
+        syncTimerRef.current = null;
+      }
+    };
+  }, [sales.length, syncing, nextSyncAt, syncNow]);
 
   useEffect(() => {
     const getProduct = async () => {
@@ -156,6 +241,10 @@ export const OfflineProvider = ({ children }) => {
     createSale,
     sales,
     offline,
+    syncing,
+    nextSyncAt,
+    lastSyncFailed,
+    syncNow,
     isOffline,
     deleteSales: () => setSales(prevData => [])
   };

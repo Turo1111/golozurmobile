@@ -14,6 +14,13 @@ import ClienteLocationPicker from './ClienteLocationPicker'
 import FullScreenMapModal from './FullScreenMapModal'
 import PhoneEditor from './PhoneEditor'
 import useClientPhones from '../hooks/useClientPhones'
+import useInternetStatus from '../hooks/useInternetStatus'
+import {
+    filterCachedClients,
+    mergeCachedClients,
+    readCachedClients,
+    writeCachedClients
+} from '../utils/offlineClients'
 
 export default function SelectClient({ cliente, setIdCliente, idCliente }) {
 
@@ -26,6 +33,7 @@ export default function SelectClient({ cliente, setIdCliente, idCliente }) {
     const [isLoadingList, setIsLoadingList] = useState(false)
     const [selectedId, setSelectedId] = useState(idCliente)
     const [showCreate, setShowCreate] = useState(false)
+    const isConnected = useInternetStatus()
 
     const { hasPermission: hasPermissionCreateClient } = usePermissionCheck('create_client', () => { })
 
@@ -36,20 +44,29 @@ export default function SelectClient({ cliente, setIdCliente, idCliente }) {
     const fetchClients = async (q) => {
         setIsLoadingList(true)
         try {
+            // Without connection the picker works from the cached list (clientStorage).
+            if (!isConnected) {
+                const cached = await readCachedClients()
+                setClients(filterCachedClients(cached, q))
+                return
+            }
             const payload = q && q.trim() !== '' ? { input: q } : { input: '' }
             const { data } = await apiClient.post('/client/search', payload, { headers })
-            setClients(Array.isArray(data) ? data : [])
+            const list = Array.isArray(data) ? data : []
+            setClients(list)
+            if (q && q.trim() !== '') {
+                mergeCachedClients(list).catch(() => {})
+            } else {
+                writeCachedClients(list).catch(() => {})
+            }
         } catch (e) {
-            setClients([])
+            // Server error or a drop right before the request: fall back to the cache.
+            const cached = await readCachedClients()
+            setClients(filterCachedClients(cached, q))
         } finally {
             setIsLoadingList(false)
         }
     }
-
-    useEffect(() => {
-        fetchClients('')
-        // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [])
 
     useEffect(() => {
         const delay = setTimeout(() => {
@@ -57,7 +74,7 @@ export default function SelectClient({ cliente, setIdCliente, idCliente }) {
         }, 300)
         return () => clearTimeout(delay)
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [search])
+    }, [search, isConnected])
 
     const handleSelect = (item) => {
         setSelectedId(item._id)
@@ -110,6 +127,7 @@ export default function SelectClient({ cliente, setIdCliente, idCliente }) {
                 dispatch(clearLoading())
                 dispatch(setAlert({ message: 'Cliente creado correctamente', type: 'success' }))
                 const created = data && data._id ? data : { _id: Math.random().toString(36).slice(2), nombreCompleto: values.nombreCompleto }
+                if (data && data._id) mergeCachedClients([created]).catch(() => {})
                 setClients((prev) => [created, ...prev])
                 handleSelect(created)
                 // Reset y volver a lista
@@ -181,6 +199,12 @@ export default function SelectClient({ cliente, setIdCliente, idCliente }) {
                         )}
                     </View>
 
+                    {!isConnected && (
+                        <View style={styles.offlineBanner}>
+                            <Text style={styles.offlineBannerText}>Sin conexión. Mostrando clientes guardados.</Text>
+                        </View>
+                    )}
+
                     <FlatList
                         data={clients}
                         keyExtractor={(item) => item._id?.toString?.() || String(item._id)}
@@ -188,7 +212,11 @@ export default function SelectClient({ cliente, setIdCliente, idCliente }) {
                         ListEmptyComponent={
                             <View style={styles.emptyBox}>
                                 <Icon name={isLoadingList ? 'loader' : 'users'} size={48} color="#d1d5db" />
-                                <Text style={styles.emptyText}>{isLoadingList ? 'Buscando...' : 'Sin resultados'}</Text>
+                                <Text style={styles.emptyText}>
+                                    {isLoadingList
+                                        ? 'Buscando...'
+                                        : (!isConnected ? 'No hay clientes guardados sin conexión' : 'Sin resultados')}
+                                </Text>
                             </View>
                         }
                         contentContainerStyle={{ paddingBottom: 10 }}
@@ -377,6 +405,17 @@ const styles = StyleSheet.create({
         fontSize: 14,
         color: '#9ca3af',
         marginTop: 8
+    },
+    offlineBanner: {
+        backgroundColor: '#fff4e5',
+        borderRadius: 10,
+        paddingHorizontal: 12,
+        paddingVertical: 8,
+        marginBottom: 6
+    },
+    offlineBannerText: {
+        color: '#b42318',
+        fontSize: 12
     },
     // --- estilos equivalentes a NewClient ---
     headerContainer: {

@@ -24,6 +24,7 @@ import Icon from 'react-native-vector-icons/Feather';
 import SelectClient from '../components/SelectClient';
 import useProductListController from '../hooks/useProductListController';
 import useThermalPrintWorkflow from '../hooks/useThermalPrintWorkflow';
+import { writeCachedClients } from '../utils/offlineClients';
 
 const DB_HOST = Constants.expoConfig?.extra?.DB_HOST;
 
@@ -96,6 +97,9 @@ export default function NewSale({ navigation }) {
   const [openAddProduct, setOpenAddProduct] = useState(false)
   const [openAlertPost, setOpenAlertPost] = useState(false)
   const [printContext, setPrintContext] = useState(null)
+  // Server id of the sale just created, so the post-sale modal can offer resolving its
+  // delivery and payment right away (CCA-MOB-01). Null when the sale went to the offline queue.
+  const [createdSaleId, setCreatedSaleId] = useState(null)
   const today = new Date()
   //const { data: offlineStorage, saveData: setOfflineStorage } = useLocalStorage(true, 'offlineStorage')
   const { createSale } = useContext(OfflineContext)
@@ -146,6 +150,20 @@ export default function NewSale({ navigation }) {
 
     setOffline(false)
   }, [isConnected])
+
+  // Cache the client list while online so SelectClient can still be used offline.
+  useEffect(() => {
+    if (offline) return
+    let active = true
+    const token = user?.token || userStorage?.token
+    if (!token) return
+    apiClient.post('/client/search', { input: '' }, { headers: { Authorization: `Bearer ${token}` } })
+      .then((response) => {
+        if (active && Array.isArray(response.data)) writeCachedClients(response.data)
+      })
+      .catch(() => {})
+    return () => { active = false }
+  }, [offline, user?.token, userStorage?.token])
 
   useEffect(() => {
     if (!offline) {
@@ -248,18 +266,24 @@ export default function NewSale({ navigation }) {
   }
 
   // Instantánea de la venta creada: se usa como `provided` cuando no hay `_id` del servidor.
-  const buildInMemorySale = () => ({
+  // El clientOperationId viaja con la venta encolada, así un reintento resuelve contra la
+  // misma operación en el servidor en lugar de crear otra (D45).
+  const buildInMemorySale = (clientOperationId) => ({
     createdAt: new Date().toISOString(),
     itemsSale: lineaVenta,
     cliente: cliente.value,
     total: total,
     estado: 'Entregado',
     porcentaje: porcentaje.value,
+    // El cliente vinculado viaja con la venta encolada: sin él la venta no puede entrar a una
+    // cuenta corriente cuando se sincronice (D42).
+    idCliente: idCliente ?? undefined,
+    clientOperationId,
   })
 
-  const postOffline = async () => {
-    const saleData = buildInMemorySale()
-    createSale(saleData)
+  const postOffline = async (clientOperationId) => {
+    const saleData = buildInMemorySale(clientOperationId)
+    await createSale(saleData)
     return saleData
   }
 
@@ -281,17 +305,22 @@ export default function NewSale({ navigation }) {
     dispatch(setLoading({
       message: `Guardando productos`
     }))
+    // Una identidad estable por venta: si la respuesta se pierde y la venta se encola o se
+    // reintenta, el servidor devuelve la misma venta en lugar de duplicarla (D45).
+    const clientOperationId = `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`
     try {
-      const response = await apiClient.post('/sale', { itemsSale: lineaVenta, cliente: cliente.value, total: total, estado: 'Entregado', porcentaje: porcentaje.value, idCliente: idCliente }, {
+      const response = await apiClient.post('/sale', { itemsSale: lineaVenta, cliente: cliente.value, total: total, estado: 'Entregado', porcentaje: porcentaje.value, idCliente: idCliente, clientOperationId }, {
         headers: {
           Authorization: `Bearer ${user.token || userStorage.token}`
         }
       })
       const saleId = response?.data?._id
-      setPrintContext(saleId ? { mode: 'online', saleId } : { mode: 'provided', provided: buildInMemorySale() })
+      setCreatedSaleId(saleId ?? null)
+      setPrintContext(saleId ? { mode: 'online', saleId } : { mode: 'provided', provided: buildInMemorySale(clientOperationId) })
     } catch (e) {
       // Sin servidor: la venta queda en storage local y se imprime desde memoria.
-      const offlineSale = await postOffline()
+      const offlineSale = await postOffline(clientOperationId)
+      setCreatedSaleId(null)
       setPrintContext({ mode: 'provided', provided: offlineSale })
     } finally {
       dispatch(clearLoading())
@@ -434,7 +463,16 @@ export default function NewSale({ navigation }) {
       }
       {
         openAlertPost &&
-        <AlertPostSale open={openAlertPost} onClose={() => navigation.navigate('Sale')} post={() => navigation.navigate('Sale')} print={printCreatedSale} workflow={workflow} />
+        <AlertPostSale open={openAlertPost}
+          onClose={() => { setOpenAlertPost(false); setOpenBS(false); navigation.replace('Sale'); }}
+          post={() => { setOpenAlertPost(false); setOpenBS(false); navigation.replace('Sale'); }}
+          print={printCreatedSale} workflow={workflow} saleId={createdSaleId} clientId={idCliente}
+          summary={{
+            cliente: cliente.value,
+            count: lineaVenta.length,
+            total
+          }}
+        />
       }
       <ResumeBottomSheet onPress={() => setOpenBS(true)} totalCart={total} longCart={lineaVenta.length} />
       <MyBottomSheet open={openBS} onClose={() => setOpenBS(false)} fullScreen={true} >
