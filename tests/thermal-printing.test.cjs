@@ -986,6 +986,30 @@ test('transfer budget and invalid MTU are rejected before subscribing or sending
   }
 });
 
+test('long receipts scale the transfer budget with chunk count so 50-item sales do not time out mid-transfer', async () => {
+  const h = harness();
+  const session = h.load('mxw01Session.js');
+  const rows = 2743; // 50-item sale at the default 18px text size
+  const chunks = rows; // 48-byte rows at MTU 185 -> one row per chunk
+  const scaled = session.resolveTransferBudgetMs({ chunks, paceMs: 25 });
+  assert.ok(scaled >= chunks * (25 + session.WRITE_ALLOWANCE_MS));
+  assert.ok(scaled > session.DEFAULT_TRANSFER_MS);
+  assert.equal(session.resolveTransferBudgetMs({ chunks: 10, paceMs: 25 }), session.DEFAULT_TRANSFER_MS);
+  assert.equal(session.resolveTransferBudgetMs({ chunks, paceMs: 25, override: 5000 }), 5000);
+
+  // The full 50-item raster passes the default pre-check and transfers every row.
+  const protocol = h.load('mxw01Protocol.js');
+  const transport = mockTransport(protocol, { mtu: 185 });
+  const result = await session.runMXW01Session(
+    transport,
+    raster(rows),
+    h.load('printingOperation.js').createCancellation(),
+    { setupMs: 0, paceMs: 0, responseMs: 30, completionMs: 30 },
+  );
+  assert.equal(result.status, 'printed');
+  assert.equal(transport.data.length, rows);
+});
+
 test('native adapter denial and cancelled connection clean up without loading/sending to another printer', async () => {
   const denied = harness({ denied: true, native: true, ownership: 'standalone' });
   await assert.rejects(denied.load('mxw01Ble.js').printMXW01Raster(nativeProfile, raster(), denied.load('printingOperation.js').createCancellation()), { code: 'permission' });

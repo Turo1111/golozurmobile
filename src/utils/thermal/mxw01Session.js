@@ -4,17 +4,32 @@ import { createA9EvidenceCollector, publishA9Evidence } from './mxw01A9Evidence'
 
 const UNVERIFIED_AA_COMPLETION = Symbol('unverified-aa-completion');
 
+// Per-chunk time budget added on top of the pacing pause. Each 48-byte write awaits the BLE
+// stack (write-without-response resolves on the connection event), so a long receipt needs
+// more than the old fixed 120 s budget or the transfer times out mid-way and the printer
+// leaves a cut ticket.
+export const WRITE_ALLOWANCE_MS = 100;
+export const DEFAULT_TRANSFER_MS = 120000;
+
+// Explicit limits.transferMs (tests/diagnostics) wins; otherwise the budget scales with the
+// number of chunks so any receipt the raster bounds allow can finish transferring.
+export const resolveTransferBudgetMs = ({ chunks, paceMs, override }) => {
+  if (override !== undefined) return override;
+  return Math.max(DEFAULT_TRANSFER_MS, chunks * (paceMs + WRITE_ALLOWANCE_MS));
+};
+
 // Transport is injected so ordering and cleanup can be tested without native hardware.
 export const runMXW01Session = async (transport, raster, token, limits = {}, onA9Evidence) => {
   const responseMs = limits.responseMs ?? 5000;
   const a9ReceiveMs = limits.a9ReceiveMs ?? responseMs; // Reply-only override; all control writes retain responseMs.
-  const transferMs = limits.transferMs ?? 120000;
   const completionMs = limits.completionMs ?? 45000;
   const paceMs = limits.paceMs ?? 25;
   const image = orientAndPadRaster(raster);
   const chunkSize = Math.min(48, Math.floor(transport.mtu) - 3);
   if (!Number.isInteger(transport.mtu) || transport.mtu > 517 || chunkSize < 20) throw new PrintingError('mtu', 'Invalid Bluetooth MTU. Reconnect the printer.');
-  if (Math.ceil(image.length / chunkSize) * paceMs >= transferMs) {
+  const chunks = Math.ceil(image.length / chunkSize);
+  const transferMs = resolveTransferBudgetMs({ chunks, paceMs, override: limits.transferMs });
+  if (chunks * paceMs >= transferMs) {
     throw new PrintingError('raster', 'This receipt is too long for the negotiated Bluetooth speed. Reduce text size or split the sale.');
   }
   const waiters = new Map();
