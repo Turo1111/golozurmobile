@@ -70,7 +70,18 @@ export const OfflineProvider = ({ children }) => {
 
       for (const sale of queued) {
         try {
-          await apiClient.post('/sale', sale, { headers });
+          const response = await apiClient.post('/sale', sale, { headers });
+          if (sale.whatsappOrderSessionId && response?.data?._id) {
+            try {
+              await apiClient.post(
+                `/sale/whatsapp-session/${sale.whatsappOrderSessionId}/convertir`,
+                { saleId: response.data._id },
+                { headers }
+              );
+            } catch (markError) {
+              console.log('error marcando sesion de texto convertida', markError?.response?.status || markError?.message);
+            }
+          }
           synced += 1;
         } catch (e) {
           console.log('error post sale', e?.response?.status || e?.message);

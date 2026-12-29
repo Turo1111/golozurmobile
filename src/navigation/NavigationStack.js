@@ -37,6 +37,7 @@ import WhatsappHome from '../screens/WhatsappHome';
 import WhatsappServiceConfig from '../screens/WhatsappServiceConfig';
 import WhatsappGroupForm from '../screens/WhatsappGroupForm';
 import WhatsappGroupClients from '../screens/WhatsappGroupClients';
+import ImportOrderScreen from '../screens/ImportOrderScreen';
 
 const Stack = createNativeStackNavigator();
 
@@ -48,6 +49,7 @@ export default function NavigationStack() {
       <Stack.Screen name='Product' component={Product} options={{ headerShown: false }} />
       <Stack.Screen name='Sale' component={Sale} options={{ headerShown: false }} />
       <Stack.Screen name='NewSale' component={NewSale} options={{ headerShown: false }} />
+      <Stack.Screen name='ImportOrder' component={ImportOrderScreen} options={{ headerShown: false }} />
       <Stack.Screen name='EditSale' component={EditSale} options={{ headerShown: false }} />
       <Stack.Screen name='NewProduct' component={NewProduct} options={{ headerShown: false }} />
       <Stack.Screen name='EditProduct' component={EditProduct} options={{ headerShown: false }} />

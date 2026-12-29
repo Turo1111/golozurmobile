@@ -25,6 +25,7 @@ import SelectClient from '../components/SelectClient';
 import useProductListController from '../hooks/useProductListController';
 import useThermalPrintWorkflow from '../hooks/useThermalPrintWorkflow';
 import { writeCachedClients } from '../utils/offlineClients';
+import { convertWhatsappOrderSession } from '../services/whatsappOrderApi';
 
 const DB_HOST = Constants.expoConfig?.extra?.DB_HOST;
 
@@ -79,7 +80,7 @@ const renderItem = ({ item, navigation, addSelectProduct }) => {
 
 const HEADER_BLUE = '#2563eb';
 
-export default function NewSale({ navigation }) {
+export default function NewSale({ navigation, route }) {
   const workflow = useThermalPrintWorkflow(navigation);
 
   const user = useAppSelector(getUser)
@@ -100,6 +101,9 @@ export default function NewSale({ navigation }) {
   // Server id of the sale just created, so the post-sale modal can offer resolving its
   // delivery and payment right away (CCA-MOB-01). Null when the sale went to the offline queue.
   const [createdSaleId, setCreatedSaleId] = useState(null)
+  // Sesión de importación de texto pegada, si esta venta vino de "Pegar pedido".
+  const [importSessionId, setImportSessionId] = useState(null)
+  const postingSaleRef = useRef(false)
   const today = new Date()
   //const { data: offlineStorage, saveData: setOfflineStorage } = useLocalStorage(true, 'offlineStorage')
   const { createSale } = useContext(OfflineContext)
@@ -110,6 +114,29 @@ export default function NewSale({ navigation }) {
   const cliente = useInputValue('', '')
   const search = useInputValue('', '')
   const porcentaje = useInputValue('0', 'number')
+
+  // Pedido importado desde texto pegado (pantalla ImportOrder): carga líneas y cliente al carrito.
+  useEffect(() => {
+    const importOrder = route?.params?.importOrder
+    if (!importOrder) return
+    const items = Array.isArray(importOrder.items) ? importOrder.items : []
+    setLineaVenta(items.map((item) => {
+      const precioUnitario = Number(item.precioUnitario) || 0
+      const cantidad = Number(item.cantidad) || 1
+      return {
+        _id: item.productoId,
+        idProducto: item.productoId,
+        descripcion: item.descripcion,
+        precioUnitario,
+        cantidad,
+        total: Number((precioUnitario * cantidad).toFixed(2))
+      }
+    }))
+    if (importOrder.clienteId) setIdCliente(importOrder.clienteId)
+    if (importOrder.clienteNombre) cliente.setValue(importOrder.clienteNombre)
+    setImportSessionId(importOrder.sessionId || null)
+    navigation.setParams({ importOrder: undefined })
+  }, [route?.params?.importOrder])
 
   const [offline, setOffline] = useState(false)
   const isConnected = useInternetStatus()
@@ -279,6 +306,7 @@ export default function NewSale({ navigation }) {
     // cuenta corriente cuando se sincronice (D42).
     idCliente: idCliente ?? undefined,
     clientOperationId,
+    ...(importSessionId ? { whatsappOrderSessionId: importSessionId } : {}),
   })
 
   const postOffline = async (clientOperationId) => {
@@ -288,6 +316,7 @@ export default function NewSale({ navigation }) {
   }
 
   const postSale = async () => {
+    if (postingSaleRef.current) return
     if (lineaVenta.length === 0 || total <= 0) {
       dispatch(setAlert({
         message: `No se agregaron productos al carrito`,
@@ -302,6 +331,7 @@ export default function NewSale({ navigation }) {
       }))
       return
     }
+    postingSaleRef.current = true
     dispatch(setLoading({
       message: `Guardando productos`
     }))
@@ -315,14 +345,25 @@ export default function NewSale({ navigation }) {
         }
       })
       const saleId = response?.data?._id
+      if (importSessionId && saleId) {
+        try {
+          await convertWhatsappOrderSession(importSessionId, { saleId })
+        } catch (markError) {
+          console.log('no se pudo marcar la sesion de texto como convertida', markError?.message)
+        }
+        setImportSessionId(null)
+      }
       setCreatedSaleId(saleId ?? null)
       setPrintContext(saleId ? { mode: 'online', saleId } : { mode: 'provided', provided: buildInMemorySale(clientOperationId) })
     } catch (e) {
       // Sin servidor: la venta queda en storage local y se imprime desde memoria.
+      // Si vino de texto pegado, la sesión viaja en la venta encolada y se vincula al sincronizar.
       const offlineSale = await postOffline(clientOperationId)
+      setImportSessionId(null)
       setCreatedSaleId(null)
       setPrintContext({ mode: 'provided', provided: offlineSale })
     } finally {
+      postingSaleRef.current = false
       dispatch(clearLoading())
       setOpenAlertPost(true)
     }
@@ -424,6 +465,10 @@ export default function NewSale({ navigation }) {
             <Icon name="filter" size={18} color="#7F8487" />
           </TouchableOpacity>
         </View>
+        <TouchableOpacity style={styles.pasteOrderButton} onPress={() => navigation.navigate('ImportOrder')}>
+          <Icon name="clipboard" size={14} color="#fff" />
+          <Text style={styles.pasteOrderButtonText}>Pegar pedido</Text>
+        </TouchableOpacity>
       </View>
 
       {/* <Search placeholder={'Buscar producto'} searchInput={search} handleOpenFilter={() => { !offline && setOpenFilter(true) }} />
@@ -651,5 +696,21 @@ const styles = StyleSheet.create({
     paddingVertical: 16,
     alignItems: 'center',
     justifyContent: 'center',
+  },
+  pasteOrderButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    backgroundColor: 'rgba(255,255,255,0.2)',
+    borderRadius: 8,
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    marginTop: 8,
+  },
+  pasteOrderButtonText: {
+    color: '#fff',
+    fontSize: 13,
+    fontWeight: '600',
+    marginLeft: 6,
   },
 });
