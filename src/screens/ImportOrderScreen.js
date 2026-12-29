@@ -4,6 +4,7 @@ import {
   FlatList,
   Modal,
   SafeAreaView,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -397,7 +398,7 @@ export default function ImportOrderScreen({ navigation }) {
                 disabled={saving}
               >
                 <Icon name="more-horizontal" size={14} color="#fff" />
-                <Text style={styles.actionButtonText}>Otras opciones</Text>
+                <Text style={styles.actionButtonText}>Opciones</Text>
               </TouchableOpacity>
             </View>
             <TouchableOpacity
@@ -436,9 +437,13 @@ export default function ImportOrderScreen({ navigation }) {
         </TouchableOpacity>
 
         {step === 'paste' && (
-          <View style={{ flex: 1 }}>
+          <ScrollView
+            style={{ flex: 1 }}
+            contentContainerStyle={{ flexGrow: 1 }}
+            keyboardShouldPersistTaps="handled"
+          >
             <TextInput
-              style={[styles.textArea, { flex: 1 }]}
+              style={[styles.textArea, { flexGrow: 1, minHeight: 140 }]}
               multiline
               textAlignVertical="top"
               placeholder={'Pegá acá el texto del pedido, por ejemplo:\n5 mani con chocolate\n2 budines\n1 caja de jugo rinde 2'}
@@ -453,7 +458,7 @@ export default function ImportOrderScreen({ navigation }) {
                 : <Icon name="search" size={16} color="#fff" style={{ marginRight: 8 }} />}
               <Text style={styles.primaryButtonText}>{parsing ? 'Analizando...' : 'Analizar'}</Text>
             </TouchableOpacity>
-          </View>
+          </ScrollView>
         )}
 
         {step === 'review' && (
@@ -543,7 +548,7 @@ export default function ImportOrderScreen({ navigation }) {
         <SafeAreaView style={{ flex: 1, backgroundColor: '#fff' }}>
           <View style={styles.modalHeader}>
             <View style={{ flex: 1 }}>
-              <Text style={styles.modalTitle}>Surtir pedido</Text>
+              <Text style={styles.surtidoModalTitle}>Surtir pedido</Text>
               {surtido && lineas[surtido.index] ? (
                 <Text style={styles.modalSubtitle} numberOfLines={1}>
                   {lineas[surtido.index].descripcion || lineas[surtido.index].original}
@@ -561,31 +566,29 @@ export default function ImportOrderScreen({ navigation }) {
               <ActivityIndicator color={HEADER_BLUE} />
             </View>
           ) : (
-            <>
+            <ScrollView
+              style={{ flex: 1 }}
+              contentContainerStyle={{ flexGrow: 1 }}
+              keyboardShouldPersistTaps="handled"
+            >
               <Text style={styles.surtidoHint}>Elegí cuántas unidades de cada variedad querés surtir.</Text>
-              <FlatList
-                data={surtido?.productos || []}
-                keyExtractor={(item) => String(item.productoId)}
-                keyboardShouldPersistTaps="handled"
-                contentContainerStyle={{ paddingBottom: 12 }}
-                renderItem={({ item }) => (
-                  <View style={styles.surtidoRow}>
-                    <View style={{ flex: 1, marginRight: 10 }}>
-                      <Text style={styles.surtidoProductText}>{item.descripcion}</Text>
-                      <Text style={styles.surtidoProductPrice}>{formatPrice(item.precioUnitario)}</Text>
-                    </View>
-                    <TextInput
-                      style={styles.surtidoQtyInput}
-                      keyboardType="numeric"
-                      placeholder="0"
-                      placeholderTextColor="#94a3b8"
-                      value={surtido?.cantidades?.[item.productoId] ?? ''}
-                      onChangeText={(value) => setSurtidoCantidad(item.productoId, value)}
-                      editable={savingIndex === null}
-                    />
+              {(surtido?.productos || []).map((item) => (
+                <View key={String(item.productoId)} style={styles.surtidoRow}>
+                  <View style={{ flex: 1, marginRight: 10 }}>
+                    <Text style={styles.surtidoProductText}>{item.descripcion}</Text>
+                    <Text style={styles.surtidoProductPrice}>{formatPrice(item.precioUnitario)}</Text>
                   </View>
-                )}
-              />
+                  <TextInput
+                    style={styles.surtidoQtyInput}
+                    keyboardType="numeric"
+                    placeholder="0"
+                    placeholderTextColor="#94a3b8"
+                    value={surtido?.cantidades?.[item.productoId] ?? ''}
+                    onChangeText={(value) => setSurtidoCantidad(item.productoId, value)}
+                    editable={savingIndex === null}
+                  />
+                </View>
+              ))}
               <View style={styles.surtidoFooter}>
                 <Text style={styles.surtidoTotalText}>Total surtido: {surtidoTotal}</Text>
                 <TouchableOpacity
@@ -599,7 +602,7 @@ export default function ImportOrderScreen({ navigation }) {
                   <Text style={styles.primaryButtonText}>Aplicar surtido</Text>
                 </TouchableOpacity>
               </View>
-            </>
+            </ScrollView>
           )}
         </SafeAreaView>
       </Modal>
@@ -737,7 +740,7 @@ const styles = StyleSheet.create({
     color: '#0f172a',
     textAlign: 'center'
   },
-  surtidoFooter: { borderTopWidth: 1, borderTopColor: '#e2e8f0', padding: 15, backgroundColor: '#f8fafc' },
+  surtidoFooter: { marginTop: 'auto', borderTopWidth: 1, borderTopColor: '#e2e8f0', padding: 15, backgroundColor: '#f8fafc' },
   surtidoTotalText: { fontSize: 14, fontWeight: '700', color: '#0f172a', marginBottom: 8 },
   modalHeader: {
     flexDirection: 'row',
@@ -749,6 +752,7 @@ const styles = StyleSheet.create({
     borderBottomColor: '#e2e8f0'
   },
   modalTitle: { fontSize: 17, fontWeight: 'bold', color: '#0f172a', flex: 1 },
+  surtidoModalTitle: { fontSize: 17, fontWeight: 'bold', color: '#0f172a' },
   modalClose: { padding: 6 },
   searchRow: {
     flexDirection: 'row',
