@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { View, Text, TextInput, TouchableOpacity, FlatList, StyleSheet, ScrollView } from 'react-native'
+import { ActivityIndicator, View, Text, TextInput, TouchableOpacity, FlatList, StyleSheet, ScrollView } from 'react-native'
 import { useAppDispatch, useAppSelector } from '../redux/hook'
 import { getUser } from '../redux/userSlice'
 import { setLoading, clearLoading } from '../redux/loadingSlice'
@@ -22,7 +22,14 @@ import {
     writeCachedClients
 } from '../utils/offlineClients'
 
-export default function SelectClient({ cliente, setIdCliente, idCliente }) {
+const initialsOf = (name) => {
+    const parts = String(name || '').trim().split(/[\s.,]+/).filter(Boolean)
+    if (parts.length === 0) return '?'
+    if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase()
+    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase()
+}
+
+export default function SelectClient({ cliente, setIdCliente, idCliente, hideTitle = false }) {
 
     const user = useAppSelector(getUser)
     const { data: userStorage } = useLocalStorage([], 'user')
@@ -31,9 +38,13 @@ export default function SelectClient({ cliente, setIdCliente, idCliente }) {
     const [search, setSearch] = useState('')
     const [clients, setClients] = useState([])
     const [isLoadingList, setIsLoadingList] = useState(false)
-    const [selectedId, setSelectedId] = useState(idCliente)
+    const [selectedId, setSelectedId] = useState(idCliente ?? null)
     const [showCreate, setShowCreate] = useState(false)
     const isConnected = useInternetStatus()
+
+    useEffect(() => {
+        setSelectedId(idCliente ?? null)
+    }, [idCliente])
 
     const { hasPermission: hasPermissionCreateClient } = usePermissionCheck('create_client', () => { })
 
@@ -79,7 +90,9 @@ export default function SelectClient({ cliente, setIdCliente, idCliente }) {
     const handleSelect = (item) => {
         setSelectedId(item._id)
         setIdCliente(item._id)
-        if (cliente && typeof cliente.onChangeText === 'function') {
+        if (cliente && typeof cliente.setValue === 'function') {
+            cliente.setValue(item.nombreCompleto)
+        } else if (cliente && typeof cliente.onChangeText === 'function') {
             cliente.onChangeText(item.nombreCompleto)
         }
     }
@@ -154,72 +167,136 @@ export default function SelectClient({ cliente, setIdCliente, idCliente }) {
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [location])
 
-    const renderItem = ({ item }) => (
-        <TouchableOpacity
-            style={[styles.clientRow, selectedId === item._id && styles.clientRowActive]}
-            onPress={() => handleSelect(item)}
-        >
-            <View style={{ flex: 1 }}>
-                <Text style={styles.clientName}>{item.nombreCompleto}</Text>
-                <Text style={styles.clientSub}>
-                    {item.telefonoActivo || 'Sin teléfono'}
-                </Text>
-                {!!item.address && (
-                    <Text style={styles.clientSub}>{item.address}</Text>
-                )}
-            </View>
-            {selectedId === item._id ? (
-                <Icon name="check" size={18} color="#10B981" />
-            ) : (
-                <Icon name="user" size={18} color="#9ca3af" />
-            )}
-        </TouchableOpacity>
-    )
+    const activeId = idCliente ?? selectedId
+    const selectedFromList = clients.find((item) => String(item._id) === String(activeId))
+    const selectedName = selectedFromList?.nombreCompleto || cliente?.value || ''
+
+    const renderItem = ({ item }) => {
+        const active = Boolean(activeId) && String(activeId) === String(item._id)
+        return (
+            <TouchableOpacity
+                style={[styles.clientRow, active && styles.clientRowActive]}
+                onPress={() => handleSelect(item)}
+                activeOpacity={0.75}
+                accessibilityRole="button"
+                accessibilityState={{ selected: active }}
+            >
+                <View style={[styles.avatar, active && styles.avatarActive]}>
+                    <Text style={[styles.avatarText, active && styles.avatarTextActive]}>
+                        {initialsOf(item.nombreCompleto)}
+                    </Text>
+                </View>
+                <View style={styles.clientInfo}>
+                    <Text style={styles.clientName} numberOfLines={1}>{item.nombreCompleto}</Text>
+                    {!!item.telefonoActivo && (
+                        <View style={styles.clientMetaRow}>
+                            <Icon name="phone" size={12} color="#64748b" />
+                            <Text style={styles.clientMeta} numberOfLines={1}>{item.telefonoActivo}</Text>
+                        </View>
+                    )}
+                    {!!item.address && (
+                        <View style={styles.clientMetaRow}>
+                            <Icon name="map-pin" size={12} color="#64748b" />
+                            <Text style={styles.clientMeta} numberOfLines={1}>{item.address}</Text>
+                        </View>
+                    )}
+                </View>
+                {active
+                    ? <Icon name="check-circle" size={20} color="#2563eb" />
+                    : <Icon name="chevron-right" size={18} color="#94a3b8" />}
+            </TouchableOpacity>
+        )
+    }
 
     return (
-        <View style={{ flex: 1 }}>
+        <View style={styles.container}>
             {!showCreate && (
                 <>
-                    <View style={styles.headerRow}>
-                        <Text style={styles.title}>Seleccionar cliente</Text>
-                    </View>
+                    {!hideTitle && (
+                        <View style={styles.headerRow}>
+                            <Text style={styles.title}>Seleccionar cliente</Text>
+                            <Text style={styles.subtitle}>Elegí el cliente de la venta</Text>
+                        </View>
+                    )}
+
+                    {!!(activeId && selectedName) && (
+                        <View style={styles.selectedCard}>
+                            <View style={styles.selectedIcon}>
+                                <Icon name="check" size={14} color="#fff" />
+                            </View>
+                            <View style={{ flex: 1 }}>
+                                <Text style={styles.selectedLabel}>Cliente seleccionado</Text>
+                                <Text style={styles.selectedName} numberOfLines={1}>{selectedName}</Text>
+                            </View>
+                        </View>
+                    )}
+
                     <View style={styles.searchBar}>
-                        <Icon name="search" size={16} color="#7F8487" style={{ marginLeft: 10 }} />
+                        <Icon name="search" size={16} color="#64748b" />
                         <TextInput
                             style={styles.searchInput}
-                            placeholder="Buscar clientes por nombre..."
-                            placeholderTextColor="#b0b0b0"
+                            placeholder="Buscar cliente por nombre..."
+                            placeholderTextColor="#64748b"
                             value={search}
                             onChangeText={setSearch}
+                            autoCorrect={false}
+                            returnKeyType="search"
                         />
+                        {search.length > 0 && (
+                            <TouchableOpacity
+                                style={styles.clearButton}
+                                onPress={() => setSearch('')}
+                                accessibilityRole="button"
+                                accessibilityLabel="Limpiar búsqueda"
+                                hitSlop={6}
+                            >
+                                <Icon name="x" size={16} color="#64748b" />
+                            </TouchableOpacity>
+                        )}
                         {hasPermissionCreateClient && (
-                            <TouchableOpacity style={styles.addInline} onPress={() => setShowCreate(true)}>
-                                <Icon name={'user-plus'} size={16} color="#2563eb" />
+                            <TouchableOpacity
+                                style={styles.addInline}
+                                onPress={() => setShowCreate(true)}
+                                accessibilityRole="button"
+                                accessibilityLabel="Nuevo cliente"
+                                hitSlop={4}
+                            >
+                                <Icon name="user-plus" size={18} color="#fff" />
                             </TouchableOpacity>
                         )}
                     </View>
 
                     {!isConnected && (
                         <View style={styles.offlineBanner}>
+                            <Icon name="wifi-off" size={14} color="#9a3412" />
                             <Text style={styles.offlineBannerText}>Sin conexión. Mostrando clientes guardados.</Text>
                         </View>
                     )}
 
                     <FlatList
+                        style={{ flex: 1 }}
                         data={clients}
                         keyExtractor={(item) => item._id?.toString?.() || String(item._id)}
                         renderItem={renderItem}
+                        keyboardShouldPersistTaps="handled"
+                        showsVerticalScrollIndicator={false}
                         ListEmptyComponent={
                             <View style={styles.emptyBox}>
-                                <Icon name={isLoadingList ? 'loader' : 'users'} size={48} color="#d1d5db" />
+                                {isLoadingList
+                                    ? <ActivityIndicator color="#2563eb" />
+                                    : <Icon name={!isConnected ? 'wifi-off' : 'users'} size={40} color="#cbd5e1" />}
                                 <Text style={styles.emptyText}>
                                     {isLoadingList
-                                        ? 'Buscando...'
-                                        : (!isConnected ? 'No hay clientes guardados sin conexión' : 'Sin resultados')}
+                                        ? 'Buscando clientes...'
+                                        : !isConnected
+                                            ? 'No hay clientes guardados sin conexión'
+                                            : search.trim()
+                                                ? `No se encontró "${search.trim()}"`
+                                                : 'Todavía no hay clientes'}
                                 </Text>
                             </View>
                         }
-                        contentContainerStyle={{ paddingBottom: 10 }}
+                        contentContainerStyle={{ paddingBottom: 16, flexGrow: clients.length === 0 ? 1 : undefined }}
                     />
                 </>
             )}
@@ -328,36 +405,86 @@ export default function SelectClient({ cliente, setIdCliente, idCliente }) {
 }
 
 const styles = StyleSheet.create({
+    container: {
+        flex: 1
+    },
     headerRow: {
-        paddingHorizontal: 5,
-        paddingBottom: 6
+        paddingBottom: 8
     },
     title: {
-        fontSize: 16,
+        fontSize: 18,
         fontWeight: 'bold',
-        color: '#252525'
+        color: '#0f172a'
+    },
+    subtitle: {
+        fontSize: 12,
+        color: '#64748b',
+        marginTop: 2
+    },
+    selectedCard: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#eff6ff',
+        borderWidth: 1,
+        borderColor: '#bfdbfe',
+        borderRadius: 12,
+        paddingHorizontal: 12,
+        paddingVertical: 10,
+        marginBottom: 10
+    },
+    selectedIcon: {
+        width: 26,
+        height: 26,
+        borderRadius: 13,
+        backgroundColor: '#2563eb',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight: 10
+    },
+    selectedLabel: {
+        fontSize: 11,
+        fontWeight: '700',
+        color: '#1d4ed8'
+    },
+    selectedName: {
+        fontSize: 14,
+        fontWeight: '700',
+        color: '#0f172a'
     },
     searchBar: {
         backgroundColor: '#fff',
-        borderRadius: 10,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        borderRadius: 12,
         flexDirection: 'row',
         alignItems: 'center',
-        marginTop: 6,
+        paddingLeft: 12,
+        paddingRight: 4,
+        minHeight: 48,
         marginBottom: 10,
-        shadowColor: '#000',
-        shadowOpacity: 0.04,
-        shadowRadius: 4,
     },
     searchInput: {
         flex: 1,
-        height: 40,
+        height: 46,
         fontSize: 15,
-        color: '#252525',
-        paddingHorizontal: 10,
+        color: '#0f172a',
+        paddingHorizontal: 8,
+        paddingVertical: 0,
+    },
+    clearButton: {
+        width: 36,
+        height: 36,
+        alignItems: 'center',
+        justifyContent: 'center',
     },
     addInline: {
-        paddingHorizontal: 12,
-        paddingVertical: 8,
+        width: 40,
+        height: 40,
+        borderRadius: 10,
+        backgroundColor: '#2563eb',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginLeft: 4,
     },
     input: {
         borderWidth: 1,
@@ -370,52 +497,89 @@ const styles = StyleSheet.create({
     },
     clientRow: {
         backgroundColor: '#fff',
-        borderRadius: 12,
+        borderWidth: 1,
+        borderColor: '#e2e8f0',
+        borderRadius: 14,
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingHorizontal: 14,
-        paddingVertical: 10,
-        marginHorizontal: 2,
-        marginVertical: 5,
-        shadowColor: '#000',
-        shadowOpacity: 0.04,
-        shadowRadius: 4,
-        elevation: 1,
+        paddingHorizontal: 12,
+        paddingVertical: 12,
+        marginBottom: 8,
+        minHeight: 64,
     },
     clientRowActive: {
-        borderWidth: 1,
-        borderColor: '#10B981'
+        backgroundColor: '#eff6ff',
+        borderColor: '#2563eb'
+    },
+    avatar: {
+        width: 42,
+        height: 42,
+        borderRadius: 21,
+        backgroundColor: '#e0e7ff',
+        alignItems: 'center',
+        justifyContent: 'center',
+        marginRight: 10,
+    },
+    avatarActive: {
+        backgroundColor: '#2563eb'
+    },
+    avatarText: {
+        fontSize: 14,
+        fontWeight: '700',
+        color: '#3730a3'
+    },
+    avatarTextActive: {
+        color: '#fff'
+    },
+    clientInfo: {
+        flex: 1,
+        marginRight: 8,
     },
     clientName: {
         fontSize: 15,
-        fontWeight: 'bold',
-        color: '#252525',
-        marginBottom: 2,
+        fontWeight: '700',
+        color: '#0f172a',
     },
-    clientSub: {
+    clientMetaRow: {
+        flexDirection: 'row',
+        alignItems: 'center',
+        marginTop: 3,
+    },
+    clientMeta: {
         fontSize: 12,
-        color: '#7F8487'
+        color: '#64748b',
+        marginLeft: 5,
+        flex: 1,
     },
     emptyBox: {
         alignItems: 'center',
-        paddingVertical: 20
+        justifyContent: 'center',
+        paddingVertical: 36,
+        paddingHorizontal: 24,
+        flex: 1,
     },
     emptyText: {
         fontSize: 14,
-        color: '#9ca3af',
-        marginTop: 8
+        color: '#64748b',
+        marginTop: 10,
+        textAlign: 'center',
     },
     offlineBanner: {
-        backgroundColor: '#fff4e5',
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#fff7ed',
+        borderWidth: 1,
+        borderColor: '#fed7aa',
         borderRadius: 10,
         paddingHorizontal: 12,
-        paddingVertical: 8,
-        marginBottom: 6
+        paddingVertical: 9,
+        marginBottom: 8,
     },
     offlineBannerText: {
-        color: '#b42318',
-        fontSize: 12
+        color: '#9a3412',
+        fontSize: 12,
+        marginLeft: 8,
+        flex: 1,
     },
     // --- estilos equivalentes a NewClient ---
     headerContainer: {

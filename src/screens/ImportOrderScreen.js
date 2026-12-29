@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   ActivityIndicator,
   FlatList,
@@ -47,6 +47,20 @@ const formatPrice = (value) => {
   return `$${numeric.toFixed(2)}`
 }
 
+const parsePriceValue = (raw) => {
+  const cleaned = String(raw ?? '').trim().replace(',', '.')
+  if (cleaned === '') return null
+  const numeric = Number(cleaned)
+  return Number.isFinite(numeric) && numeric >= 0 ? numeric : NaN
+}
+
+const formatPriceInput = (value) => {
+  if (value === null || value === undefined) return ''
+  const numeric = Number(value)
+  if (!Number.isFinite(numeric)) return ''
+  return String(numeric)
+}
+
 export default function ImportOrderScreen({ navigation }) {
   const dispatch = useAppDispatch()
   const [step, setStep] = useState('paste')
@@ -56,6 +70,8 @@ export default function ImportOrderScreen({ navigation }) {
   const [lineas, setLineas] = useState([])
   const [savingIndex, setSavingIndex] = useState(null)
   const [qtyDraft, setQtyDraft] = useState({})
+  const [precioDraft, setPrecioDraft] = useState({})
+  const precioDraftRef = useRef({})
   const cliente = useInputValue('', '')
   const [idCliente, setIdCliente] = useState(null)
   const [showClientPicker, setShowClientPicker] = useState(false)
@@ -67,9 +83,20 @@ export default function ImportOrderScreen({ navigation }) {
     () => importables.filter((line) => !line.productoId || !(Number(line.cantidad) > 0) || line.requiereConfirmacion),
     [importables]
   )
+  const effectivePriceOf = (index, line, drafts = precioDraft) => {
+    const raw = drafts[index]
+    if (raw !== undefined) {
+      const parsed = parsePriceValue(raw)
+      if (parsed !== null && Number.isFinite(parsed)) return parsed
+    }
+    return Number(line?.precioUnitario) || 0
+  }
   const totalEstimado = useMemo(
-    () => importables.reduce((sum, line) => sum + (Number(line.precioUnitario) || 0) * (Number(line.cantidad) || 0), 0),
-    [importables]
+    () => lineas.reduce((sum, line, index) => {
+      if (line.eliminada || line.estado === 'etiqueta') return sum
+      return sum + effectivePriceOf(index, line) * (Number(line.cantidad) || 0)
+    }, 0),
+    [lineas, precioDraft]
   )
   const ignoradas = lineas.filter((line) => !line.eliminada && line.estado === 'etiqueta').length
   const cargaBloqueada = pendientes.length > 0 || importables.length === 0
@@ -124,6 +151,25 @@ export default function ImportOrderScreen({ navigation }) {
     return data
   }
 
+  const setPrecioDraftValue = (index, rawValue) => {
+    const next = { ...precioDraftRef.current, [index]: rawValue }
+    precioDraftRef.current = next
+    setPrecioDraft(next)
+  }
+
+  const clearPrecioDraftIndex = (index) => {
+    if (precioDraftRef.current[index] === undefined) return
+    const next = { ...precioDraftRef.current }
+    delete next[index]
+    precioDraftRef.current = next
+    setPrecioDraft(next)
+  }
+
+  const clearAllPrecioDrafts = () => {
+    precioDraftRef.current = {}
+    setPrecioDraft({})
+  }
+
   const analizar = async () => {
     if (!text.trim()) {
       dispatch(setAlert({ message: 'Pegá el texto del pedido', type: 'warning' }))
@@ -140,6 +186,7 @@ export default function ImportOrderScreen({ navigation }) {
       const { data } = await parseWhatsappOrderText(payload)
       applySession(data)
       setQtyDraft({})
+      clearAllPrecioDrafts()
       setStep('review')
     } catch (error) {
       const message = error?.response?.data?.message || error?.response?.data || 'No se pudo analizar el pedido'
@@ -153,6 +200,8 @@ export default function ImportOrderScreen({ navigation }) {
     const line = lineas[index]
     if (!line) return
     setPicker(null)
+    const changedProduct = String(line.productoId || '') !== String(productoId || '')
+    if (changedProduct) clearPrecioDraftIndex(index)
     setSavingIndex(index)
     try {
       const patch = { index, productoId, confirmado: true }
@@ -183,6 +232,7 @@ export default function ImportOrderScreen({ navigation }) {
     try {
       const { data } = await updateWhatsappOrderSession(session._id, { lineas: [{ index, eliminada: true }] })
       applySession(data)
+      clearPrecioDraftIndex(index)
       setQtyDraft((prev) => {
         if (prev[index] === undefined) return prev
         const next = { ...prev }
@@ -222,6 +272,41 @@ export default function ImportOrderScreen({ navigation }) {
       applySession(data)
     } catch (error) {
       dispatch(setAlert({ message: 'No se pudo guardar la cantidad. Intentá de nuevo.', type: 'error' }))
+    } finally {
+      setSavingIndex(null)
+    }
+  }
+
+  const confirmarPrecio = async (index) => {
+    const rawValue = precioDraftRef.current[index]
+    if (rawValue === undefined) return
+    const line = lineas[index]
+    if (!line) {
+      clearPrecioDraftIndex(index)
+      return
+    }
+    if (String(rawValue).trim() === '') {
+      clearPrecioDraftIndex(index)
+      return
+    }
+    const parsed = parsePriceValue(rawValue)
+    if (!Number.isFinite(parsed) || parsed < 0) {
+      dispatch(setAlert({ message: 'Precio inválido', type: 'error' }))
+      clearPrecioDraftIndex(index)
+      return
+    }
+    if (Number(line.precioUnitario) === parsed) {
+      clearPrecioDraftIndex(index)
+      return
+    }
+    setSavingIndex(index)
+    try {
+      const { data } = await updateWhatsappOrderSession(session._id, { lineas: [{ index, precioUnitario: parsed }] })
+      applySession(data)
+      clearPrecioDraftIndex(index)
+    } catch (error) {
+      dispatch(setAlert({ message: 'No se pudo guardar el precio. Intentá de nuevo.', type: 'error' }))
+      clearPrecioDraftIndex(index)
     } finally {
       setSavingIndex(null)
     }
@@ -283,6 +368,7 @@ export default function ImportOrderScreen({ navigation }) {
       const { data } = await updateWhatsappOrderSession(session._id, { lineas: [{ index, reemplazos }] })
       applySession(data)
       setSurtido(null)
+      clearAllPrecioDrafts()
       setQtyDraft((prev) => {
         if (prev[index] === undefined) return prev
         const next = { ...prev }
@@ -308,17 +394,31 @@ export default function ImportOrderScreen({ navigation }) {
       }))
       return
     }
+    const drafts = precioDraftRef.current
+    for (const raw of Object.values(drafts)) {
+      if (raw === undefined) continue
+      const parsed = parsePriceValue(raw)
+      if (String(raw).trim() !== '' && (!Number.isFinite(parsed) || parsed < 0)) {
+        dispatch(setAlert({ message: 'Hay un precio inválido. Corregilo antes de cargar al carrito.', type: 'warning' }))
+        return
+      }
+    }
+    const items = lineas.reduce((acc, line, index) => {
+      if (line.eliminada || line.estado === 'etiqueta') return acc
+      acc.push({
+        productoId: line.productoId,
+        descripcion: line.descripcion,
+        precioUnitario: effectivePriceOf(index, line, drafts),
+        cantidad: Number(line.cantidad)
+      })
+      return acc
+    }, [])
     navigation.navigate('NewSale', {
       importOrder: {
         sessionId: session._id,
         clienteId: idCliente,
         clienteNombre: cliente.value,
-        items: importables.map((line) => ({
-          productoId: line.productoId,
-          descripcion: line.descripcion,
-          precioUnitario: Number(line.precioUnitario) || 0,
-          cantidad: Number(line.cantidad)
-        }))
+        items
       }
     })
   }
@@ -337,6 +437,7 @@ export default function ImportOrderScreen({ navigation }) {
     const colors = STATUS_COLORS[status.key]
     const ignored = status.key === 'ignorada'
     const qtyValue = qtyDraft[index] !== undefined ? qtyDraft[index] : (item.cantidad !== null && item.cantidad !== undefined ? String(item.cantidad) : '')
+    const priceValue = precioDraft[index] !== undefined ? precioDraft[index] : formatPriceInput(item.precioUnitario)
     const saving = savingIndex === index
     return (
       <View style={[styles.card, { backgroundColor: colors.bg, borderColor: colors.border }]}>
@@ -356,7 +457,6 @@ export default function ImportOrderScreen({ navigation }) {
               <Text style={[styles.productText, !item.productoId && styles.productMissing]}>
                 {item.descripcion || 'Elegir producto'}
               </Text>
-              {item.productoId ? <Text style={styles.productPrice}>{formatPrice(item.precioUnitario)}</Text> : null}
             </TouchableOpacity>
             <View style={styles.qtyRow}>
               <Text style={styles.qtyLabel}>Cantidad</Text>
@@ -375,6 +475,25 @@ export default function ImportOrderScreen({ navigation }) {
               ) : null}
               {item.presentacion ? <Text style={styles.presText}>{item.presentacion}</Text> : null}
             </View>
+            {item.productoId ? (
+              <View style={styles.priceRow}>
+                <Text style={styles.qtyLabel}>Precio</Text>
+                <View style={styles.priceInputWrap}>
+                  <Text style={styles.priceCurrency}>$</Text>
+                  <TextInput
+                    style={styles.priceInput}
+                    keyboardType="decimal-pad"
+                    value={priceValue}
+                    placeholder="0"
+                    placeholderTextColor="#64748b"
+                    onChangeText={(value) => setPrecioDraftValue(index, value.replace(/[^0-9.,]/g, ''))}
+                    onEndEditing={() => confirmarPrecio(index)}
+                    editable={!saving}
+                  />
+                </View>
+                <Text style={styles.priceUnitText}>por unidad</Text>
+              </View>
+            ) : null}
             <View style={styles.actionsRow}>
               <TouchableOpacity
                 style={[styles.actionButton, styles.actionAccept, (!item.productoId || !item.requiereConfirmacion || saving) && styles.actionButtonDisabled]}
@@ -466,29 +585,35 @@ export default function ImportOrderScreen({ navigation }) {
             <Text style={styles.summaryText}>
               {importables.length} producto{importables.length !== 1 ? 's' : ''} · {pendientes.length} por revisar{ignoradas > 0 ? ` · ${ignoradas} ignorada${ignoradas !== 1 ? 's' : ''}` : ''} · Total estimado {formatPrice(totalEstimado)}
             </Text>
-            <FlatList
-              data={lineas}
-              keyExtractor={(_, index) => `line-${index}`}
-              renderItem={renderLine}
+            <ScrollView
+              style={{ flex: 1, minHeight: 90 }}
+              keyboardShouldPersistTaps="handled"
+              showsVerticalScrollIndicator={false}
               contentContainerStyle={{ paddingBottom: 12 }}
-            />
-            <TouchableOpacity
-              style={[styles.primaryButton, cargaBloqueada && styles.primaryButtonDisabled]}
-              onPress={cargarAlCarrito}
-              disabled={cargaBloqueada}
-              accessibilityState={{ disabled: cargaBloqueada }}
             >
-              <Icon name="shopping-cart" size={16} color="#fff" style={{ marginRight: 8 }} />
-              <Text style={styles.primaryButtonText}>Cargar al carrito</Text>
-            </TouchableOpacity>
-            {pendientes.length > 0 ? (
-              <Text style={styles.pendingNote}>
-                Resolvé {pendientes.length} conflicto{pendientes.length > 1 ? 's' : ''} pendiente{pendientes.length > 1 ? 's' : ''} para habilitar la carga al carrito.
-              </Text>
-            ) : null}
-            <TouchableOpacity style={styles.linkButton} onPress={() => setStep('paste')}>
-              <Text style={styles.linkButtonText}>Volver a pegar texto</Text>
-            </TouchableOpacity>
+              {lineas.map((item, index) => (
+                <React.Fragment key={`line-${index}`}>{renderLine({ item, index })}</React.Fragment>
+              ))}
+            </ScrollView>
+            <View>
+              <TouchableOpacity
+                style={[styles.primaryButton, cargaBloqueada && styles.primaryButtonDisabled]}
+                onPress={cargarAlCarrito}
+                disabled={cargaBloqueada}
+                accessibilityState={{ disabled: cargaBloqueada }}
+              >
+                <Icon name="shopping-cart" size={16} color="#fff" style={{ marginRight: 8 }} />
+                <Text style={styles.primaryButtonText}>Cargar al carrito</Text>
+              </TouchableOpacity>
+              {pendientes.length > 0 ? (
+                <Text style={styles.pendingNote}>
+                  Resolvé {pendientes.length} conflicto{pendientes.length > 1 ? 's' : ''} pendiente{pendientes.length > 1 ? 's' : ''} para habilitar la carga al carrito.
+                </Text>
+              ) : null}
+              <TouchableOpacity style={styles.linkButton} onPress={() => setStep('paste')}>
+                <Text style={styles.linkButtonText}>Volver a pegar texto</Text>
+              </TouchableOpacity>
+            </View>
           </View>
         )}
       </View>
@@ -501,11 +626,14 @@ export default function ImportOrderScreen({ navigation }) {
               <Icon name="x" size={20} color="#0f172a" />
             </TouchableOpacity>
           </View>
-          <SelectClient
-            cliente={cliente}
-            setIdCliente={(id) => { setIdCliente(id); setShowClientPicker(false) }}
-            idCliente={idCliente}
-          />
+          <View style={{ flex: 1, paddingHorizontal: 15, paddingTop: 10 }}>
+            <SelectClient
+              cliente={cliente}
+              setIdCliente={(id) => { setIdCliente(id); setShowClientPicker(false) }}
+              idCliente={idCliente}
+              hideTitle
+            />
+          </View>
         </SafeAreaView>
       </Modal>
 
@@ -673,9 +801,22 @@ const styles = StyleSheet.create({
   productRow: { flexDirection: 'row', alignItems: 'center', paddingVertical: 4 },
   productText: { flex: 1, fontSize: 14, fontWeight: '600', color: '#0f172a', marginLeft: 6 },
   productMissing: { color: '#b91c1c' },
-  productPrice: { fontSize: 12, color: '#334155', marginRight: 6 },
   qtyRow: { flexDirection: 'row', alignItems: 'center', marginTop: 6 },
-  qtyLabel: { fontSize: 12, color: '#475569', marginRight: 8 },
+  qtyLabel: { fontSize: 12, color: '#475569', marginRight: 8, width: 56 },
+  priceRow: { flexDirection: 'row', alignItems: 'center', marginTop: 6 },
+  priceInputWrap: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 8,
+    backgroundColor: '#fff',
+    paddingHorizontal: 8,
+    minHeight: 38
+  },
+  priceCurrency: { fontSize: 14, color: '#475569' },
+  priceInput: { minWidth: 70, paddingVertical: 6, fontSize: 14, color: '#0f172a' },
+  priceUnitText: { marginLeft: 8, fontSize: 12, color: '#475569' },
   qtyInput: {
     borderWidth: 1,
     borderColor: '#cbd5e1',
