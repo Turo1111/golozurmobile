@@ -71,6 +71,7 @@ export default function ImportOrderScreen({ navigation }) {
     [importables]
   )
   const ignoradas = lineas.filter((line) => !line.eliminada && line.estado === 'etiqueta').length
+  const cargaBloqueada = pendientes.length > 0 || importables.length === 0
   const surtidoTotal = useMemo(() => {
     if (!surtido?.productos) return 0
     return surtido.productos.reduce((sum, product) => {
@@ -466,10 +467,20 @@ export default function ImportOrderScreen({ navigation }) {
               renderItem={renderLine}
               contentContainerStyle={{ paddingBottom: 12 }}
             />
-            <TouchableOpacity style={styles.primaryButton} onPress={cargarAlCarrito} disabled={pendientes.length > 0 || importables.length === 0}>
+            <TouchableOpacity
+              style={[styles.primaryButton, cargaBloqueada && styles.primaryButtonDisabled]}
+              onPress={cargarAlCarrito}
+              disabled={cargaBloqueada}
+              accessibilityState={{ disabled: cargaBloqueada }}
+            >
               <Icon name="shopping-cart" size={16} color="#fff" style={{ marginRight: 8 }} />
               <Text style={styles.primaryButtonText}>Cargar al carrito</Text>
             </TouchableOpacity>
+            {pendientes.length > 0 ? (
+              <Text style={styles.pendingNote}>
+                Resolvé {pendientes.length} conflicto{pendientes.length > 1 ? 's' : ''} pendiente{pendientes.length > 1 ? 's' : ''} para habilitar la carga al carrito.
+              </Text>
+            ) : null}
             <TouchableOpacity style={styles.linkButton} onPress={() => setStep('paste')}>
               <Text style={styles.linkButtonText}>Volver a pegar texto</Text>
             </TouchableOpacity>
@@ -644,7 +655,9 @@ const styles = StyleSheet.create({
     paddingVertical: 13,
     marginTop: 4
   },
+  primaryButtonDisabled: { backgroundColor: '#94a3b8', opacity: 0.65 },
   primaryButtonText: { color: '#fff', fontWeight: 'bold', fontSize: 15 },
+  pendingNote: { fontSize: 12, color: '#b45309', textAlign: 'center', marginTop: 6 },
   linkButton: { alignItems: 'center', paddingVertical: 10 },
   linkButtonText: { color: HEADER_BLUE, fontSize: 13, fontWeight: '600' },
   summaryText: { fontSize: 12, color: '#475569', marginBottom: 8 },
