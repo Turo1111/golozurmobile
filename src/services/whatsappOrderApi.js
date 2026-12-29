@@ -9,5 +9,7 @@ export const updateWhatsappOrderSession = (id, payload) => apiClient.patch(`/sal
 
 export const convertWhatsappOrderSession = (id, payload) => apiClient.post(`/sale/whatsapp-session/${id}/convertir`, payload ?? {})
 
+export const getWhatsappAssortment = (id, index) => apiClient.get(`/sale/whatsapp-session/${id}/surtido/${index}`)
+
 export const searchProductsForOrder = (input) =>
   apiClient.post('/product/search', { input, categoria: '', marca: '', proveedor: '' })

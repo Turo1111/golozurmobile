@@ -18,7 +18,8 @@ import SelectClient from '../components/SelectClient'
 import {
   parseWhatsappOrderText,
   updateWhatsappOrderSession,
-  searchProductsForOrder
+  searchProductsForOrder,
+  getWhatsappAssortment
 } from '../services/whatsappOrderApi'
 
 const HEADER_BLUE = '#2563eb'
@@ -35,6 +36,7 @@ const lineStatus = (line) => {
   const hasQty = Number(line?.cantidad) > 0
   if (!line?.productoId) return { key: 'falta', label: hasQty ? 'Sin producto' : 'Sin producto ni cantidad' }
   if (line?.requiereConfirmacion) return { key: 'revisar', label: hasQty ? 'Revisar producto' : 'Revisar (cantidad asumida)' }
+  if (line?.estado === 'surtido') return { key: 'listo', label: 'Surtido' }
   return { key: 'listo', label: line?.estado === 'alias' ? 'Atajo' : 'Listo' }
 }
 
@@ -57,6 +59,7 @@ export default function ImportOrderScreen({ navigation }) {
   const [idCliente, setIdCliente] = useState(null)
   const [showClientPicker, setShowClientPicker] = useState(false)
   const [picker, setPicker] = useState(null)
+  const [surtido, setSurtido] = useState(null)
 
   const importables = useMemo(() => lineas.filter((line) => !line.eliminada && line.estado !== 'etiqueta'), [lineas])
   const pendientes = useMemo(
@@ -68,6 +71,14 @@ export default function ImportOrderScreen({ navigation }) {
     [importables]
   )
   const ignoradas = lineas.filter((line) => !line.eliminada && line.estado === 'etiqueta').length
+  const surtidoTotal = useMemo(() => {
+    if (!surtido?.productos) return 0
+    return surtido.productos.reduce((sum, product) => {
+      const raw = surtido.cantidades?.[product.productoId]
+      const qty = Number(String(raw ?? '').replace(',', '.'))
+      return sum + (Number.isFinite(qty) && qty > 0 ? qty : 0)
+    }, 0)
+  }, [surtido])
 
   useEffect(() => {
     if (!session?._id || !idCliente) return
@@ -224,6 +235,65 @@ export default function ImportOrderScreen({ navigation }) {
     setPicker({ visible: true, index, query: '', loading: false, results: candidatos })
   }
 
+  const cerrarSurtido = () => setSurtido(null)
+
+  const abrirSurtido = async (index) => {
+    const line = lineas[index]
+    if (!line) return
+    setSurtido({ visible: true, index, loading: true, productos: [], cantidades: {} })
+    try {
+      const { data } = await getWhatsappAssortment(session._id, index)
+      const productos = Array.isArray(data?.productos) ? data.productos : []
+      if (productos.length === 0) {
+        setSurtido(null)
+        dispatch(setAlert({ message: 'No hay variedades para surtir esta línea', type: 'warning' }))
+        return
+      }
+      setSurtido({ visible: true, index, loading: false, productos, cantidades: {} })
+    } catch (error) {
+      setSurtido(null)
+      dispatch(setAlert({ message: 'No se pudieron cargar las variedades para surtir', type: 'error' }))
+    }
+  }
+
+  const setSurtidoCantidad = (productoId, value) => {
+    setSurtido((prev) => (prev
+      ? { ...prev, cantidades: { ...prev.cantidades, [productoId]: value.replace(/[^0-9.,]/g, '') } }
+      : prev))
+  }
+
+  const aplicarSurtido = async () => {
+    if (!surtido?.visible || surtido.loading) return
+    const reemplazos = (surtido.productos || [])
+      .map((product) => {
+        const raw = surtido.cantidades?.[product.productoId]
+        const cantidad = Number(String(raw ?? '').replace(',', '.'))
+        return { productoId: product.productoId, cantidad: Number.isFinite(cantidad) ? cantidad : 0 }
+      })
+      .filter((item) => item.cantidad > 0)
+    if (reemplazos.length === 0) {
+      dispatch(setAlert({ message: 'Ingresá al menos una cantidad para surtir', type: 'warning' }))
+      return
+    }
+    const index = surtido.index
+    setSavingIndex(index)
+    try {
+      const { data } = await updateWhatsappOrderSession(session._id, { lineas: [{ index, reemplazos }] })
+      applySession(data)
+      setSurtido(null)
+      setQtyDraft((prev) => {
+        if (prev[index] === undefined) return prev
+        const next = { ...prev }
+        delete next[index]
+        return next
+      })
+    } catch (error) {
+      dispatch(setAlert({ message: 'No se pudo aplicar el surtido. Intentá de nuevo.', type: 'error' }))
+    } finally {
+      setSavingIndex(null)
+    }
+  }
+
   const cargarAlCarrito = () => {
     if (importables.length === 0) {
       dispatch(setAlert({ message: 'No hay líneas de producto para importar', type: 'warning' }))
@@ -329,6 +399,14 @@ export default function ImportOrderScreen({ navigation }) {
                 <Text style={styles.actionButtonText}>Otras opciones</Text>
               </TouchableOpacity>
             </View>
+            <TouchableOpacity
+              style={[styles.surtirButton, saving && styles.actionButtonDisabled]}
+              onPress={() => abrirSurtido(index)}
+              disabled={saving}
+            >
+              <Icon name="shuffle" size={14} color={HEADER_BLUE} />
+              <Text style={styles.surtirButtonText}>Surtir</Text>
+            </TouchableOpacity>
           </>
         )}
       </View>
@@ -449,6 +527,71 @@ export default function ImportOrderScreen({ navigation }) {
           />
         </SafeAreaView>
       </Modal>
+
+      <Modal visible={Boolean(surtido?.visible)} animationType="slide" onRequestClose={cerrarSurtido}>
+        <SafeAreaView style={{ flex: 1, backgroundColor: '#fff' }}>
+          <View style={styles.modalHeader}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.modalTitle}>Surtir pedido</Text>
+              {surtido && lineas[surtido.index] ? (
+                <Text style={styles.modalSubtitle} numberOfLines={1}>
+                  {lineas[surtido.index].descripcion || lineas[surtido.index].original}
+                  {lineas[surtido.index].cantidad ? ` · Cantidad pedida: ${lineas[surtido.index].cantidad}` : ''}
+                </Text>
+              ) : null}
+            </View>
+            <TouchableOpacity onPress={cerrarSurtido} style={styles.modalClose}>
+              <Icon name="x" size={20} color="#0f172a" />
+            </TouchableOpacity>
+          </View>
+
+          {surtido?.loading ? (
+            <View style={styles.surtidoLoading}>
+              <ActivityIndicator color={HEADER_BLUE} />
+            </View>
+          ) : (
+            <>
+              <Text style={styles.surtidoHint}>Elegí cuántas unidades de cada variedad querés surtir.</Text>
+              <FlatList
+                data={surtido?.productos || []}
+                keyExtractor={(item) => String(item.productoId)}
+                keyboardShouldPersistTaps="handled"
+                contentContainerStyle={{ paddingBottom: 12 }}
+                renderItem={({ item }) => (
+                  <View style={styles.surtidoRow}>
+                    <View style={{ flex: 1, marginRight: 10 }}>
+                      <Text style={styles.surtidoProductText}>{item.descripcion}</Text>
+                      <Text style={styles.surtidoProductPrice}>{formatPrice(item.precioUnitario)}</Text>
+                    </View>
+                    <TextInput
+                      style={styles.surtidoQtyInput}
+                      keyboardType="numeric"
+                      placeholder="0"
+                      placeholderTextColor="#94a3b8"
+                      value={surtido?.cantidades?.[item.productoId] ?? ''}
+                      onChangeText={(value) => setSurtidoCantidad(item.productoId, value)}
+                      editable={savingIndex === null}
+                    />
+                  </View>
+                )}
+              />
+              <View style={styles.surtidoFooter}>
+                <Text style={styles.surtidoTotalText}>Total surtido: {surtidoTotal}</Text>
+                <TouchableOpacity
+                  style={[styles.primaryButton, (surtidoTotal <= 0 || savingIndex !== null) && styles.actionButtonDisabled]}
+                  onPress={aplicarSurtido}
+                  disabled={surtidoTotal <= 0 || savingIndex !== null}
+                >
+                  {savingIndex !== null
+                    ? <ActivityIndicator size="small" color="#fff" />
+                    : <Icon name="check" size={16} color="#fff" style={{ marginRight: 8 }} />}
+                  <Text style={styles.primaryButtonText}>Aplicar surtido</Text>
+                </TouchableOpacity>
+              </View>
+            </>
+          )}
+        </SafeAreaView>
+      </Modal>
     </SafeAreaView>
   )
 }
@@ -545,6 +688,44 @@ const styles = StyleSheet.create({
   actionOptions: { backgroundColor: '#475569' },
   actionButtonDisabled: { opacity: 0.4 },
   actionButtonText: { color: '#fff', fontSize: 12, fontWeight: '700', marginLeft: 4 },
+  surtirButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: HEADER_BLUE,
+    borderRadius: 8,
+    paddingVertical: 8,
+    marginTop: 6,
+    backgroundColor: '#eff6ff'
+  },
+  surtirButtonText: { color: HEADER_BLUE, fontSize: 12, fontWeight: '700', marginLeft: 6 },
+  modalSubtitle: { fontSize: 12, color: '#64748b', marginTop: 2 },
+  surtidoLoading: { flex: 1, alignItems: 'center', justifyContent: 'center' },
+  surtidoHint: { fontSize: 12, color: '#475569', paddingHorizontal: 15, paddingTop: 12, paddingBottom: 6 },
+  surtidoRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 15,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderBottomColor: '#f1f5f9'
+  },
+  surtidoProductText: { fontSize: 14, fontWeight: '600', color: '#0f172a' },
+  surtidoProductPrice: { fontSize: 12, color: '#334155', marginTop: 2 },
+  surtidoQtyInput: {
+    width: 70,
+    borderWidth: 1,
+    borderColor: '#cbd5e1',
+    borderRadius: 8,
+    paddingHorizontal: 8,
+    paddingVertical: 6,
+    fontSize: 15,
+    color: '#0f172a',
+    textAlign: 'center'
+  },
+  surtidoFooter: { borderTopWidth: 1, borderTopColor: '#e2e8f0', padding: 15, backgroundColor: '#f8fafc' },
+  surtidoTotalText: { fontSize: 14, fontWeight: '700', color: '#0f172a', marginBottom: 8 },
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
