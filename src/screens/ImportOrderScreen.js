@@ -285,7 +285,6 @@ export default function ImportOrderScreen({ navigation }) {
                 {item.descripcion || 'Elegir producto'}
               </Text>
               {item.productoId ? <Text style={styles.productPrice}>{formatPrice(item.precioUnitario)}</Text> : null}
-              <Icon name="chevron-down" size={16} color="#64748b" />
             </TouchableOpacity>
             <View style={styles.qtyRow}>
               <Text style={styles.qtyLabel}>Cantidad</Text>
