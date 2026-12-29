@@ -10,6 +10,12 @@ const CUSTOMER_INDENT = 2;
 // La leyenda legal se imprime en un bloque angosto para que corte en dos líneas.
 const DISCLAIMER_COLUMNS = 22;
 
+// Presupuesto de bytes por envío RawBT. Con el layout de siempre (filas de precio
+// rellenadas a 32 columnas) se midió que la impresora imprime completa una venta de
+// 2.392 bytes y corta una de 2.451; cada tramo queda debajo de 2.300 con margen.
+// El layout compacto con ESC $ se probó y la impresora se frena antes (~1,2 KB): no se usa.
+export const RAWBT_JOB_BUDGET_BYTES = 2300;
+
 // Formato determinista es-AR: no depende de Intl ni de la configuración del teléfono,
 // así el mismo ticket produce los mismos bytes en cualquier dispositivo.
 export const formatMoney = (value) => {
@@ -228,6 +234,56 @@ export const buildSaleTicket = (ticketData, cfg = TICKET_CONFIG_DEFAULTS) => {
   }
 
   return concatBytes(parts);
+};
+
+// Unidades atómicas del stream ESC/POS: comandos completos o líneas de texto completas.
+// Permite cortar el ticket entre tramos sin partir un comando ni una línea al medio.
+const escPosUnitLength = (bytes, index) => {
+  const byte = bytes[index];
+  if (byte === 0x1b) {
+    const op = bytes[index + 1];
+    if (op === 0x40) return 2;
+    if (op === 0x24) return 4;
+    return [0x61, 0x74, 0x4d, 0x45, 0x4a, 0x64].includes(op) ? 3 : 2;
+  }
+  if (byte === 0x1d) {
+    if (bytes[index + 1] === 0x56) return bytes[index + 2] === 0x42 ? 4 : 3;
+    return 3;
+  }
+  return 0;
+};
+
+// Divide el ticket en tramos contiguos <= maxBytes para encadenar envíos RawBT.
+export const splitRawBTTicket = (bytes, maxBytes = RAWBT_JOB_BUDGET_BYTES) => {
+  const chunks = [];
+  let start = 0;
+  let end = 0;
+  let lines = 0;
+  const flush = () => {
+    if (end > start) {
+      chunks.push({ bytes: bytes.slice(start, end), lines });
+      start = end;
+      lines = 0;
+    }
+  };
+  let index = 0;
+  while (index < bytes.length) {
+    const commandLength = escPosUnitLength(bytes, index);
+    let unitEnd;
+    if (commandLength > 0) {
+      unitEnd = Math.min(bytes.length, index + commandLength);
+    } else {
+      let cursor = index;
+      while (cursor < bytes.length && bytes[cursor] !== 0x0a) cursor += 1;
+      unitEnd = Math.min(bytes.length, cursor + 1);
+    }
+    if (end > start && unitEnd - start > maxBytes) flush();
+    end = unitEnd;
+    if (commandLength === 0) lines += 1;
+    index = unitEnd;
+  }
+  flush();
+  return chunks;
 };
 
 // Convenience: load config from AsyncStorage then build.

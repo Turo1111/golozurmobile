@@ -1,13 +1,20 @@
 import { Alert, AppState, Platform } from 'react-native';
 import { getSaleTicketData } from './saleTicketData';
-import { buildSaleTicket } from './ticket';
+import { buildSaleTicket, splitRawBTTicket } from './ticket';
 import { sendToRawBT } from './rawbt';
 import { loadTicketConfig } from './ticketConfig';
 import { assertNativeMXW01Available, printMXW01Raster, requestMXW01Permissions } from './mxw01Ble';
 import { renderMXW01Receipt } from './rasterRenderer';
 import { beginPrintJob } from './printJob';
-import { bounded, PrintingError } from './printingOperation';
+import { bounded, pause, PrintingError } from './printingOperation';
 import { failedA9Evidence, publishA9Evidence } from './mxw01A9Evidence';
+
+// Pausa entre tramos RawBT: el tramo anterior debe vaciarse del buffer de la impresora
+// antes de mandar el siguiente. 130 ms por línea impresa + margen conservador: la
+// térmica no avisa cuándo terminó de consumir, así que se espera de más a propósito.
+export const RAWBT_LINE_PRINT_MS = 130;
+export const RAWBT_CHUNK_SETTLE_MS = 400;
+export const rawbtChunkDelayMs = ({ lines }) => RAWBT_CHUNK_SETTLE_MS + lines * RAWBT_LINE_PRINT_MS;
 
 // Fachada única de impresión térmica: plataforma → datos → bytes → transporte.
 // Resultado: { status: 'printed' | 'sent-unconfirmed' | 'omitted' | 'error', reason? }.
@@ -49,9 +56,15 @@ const runPrintTicket = async ({ mode, saleId, provided } = {}, synthetic = null,
     job.token.check();
     if (cfg.printerTransport === 'rawbt') {
       const bytes = buildSaleTicket(ticketData, cfg);
-      const sent = await sendToRawBT(bytes, { silent });
-      // Legacy contract: printed means RawBT accepted the URL, not a hardware ACK.
-      return sent ? { status: 'printed' } : { status: 'error', reason: 'rawbt' };
+      const chunks = splitRawBTTicket(bytes);
+      for (let index = 0; index < chunks.length; index += 1) {
+        job.token.check();
+        if (index > 0) await pause(rawbtChunkDelayMs(chunks[index - 1]), job.token);
+        const sent = await sendToRawBT(chunks[index].bytes, { silent });
+        if (!sent) return { status: 'error', reason: 'rawbt' };
+      }
+      // Legacy contract: printed means RawBT accepted every URL, not a hardware ACK.
+      return { status: 'printed' };
     }
     const raster = await renderMXW01Receipt(ticketData, cfg, job.token);
     // Only this private fixed-synthetic context selects the trial, never the observer or request/config fields.

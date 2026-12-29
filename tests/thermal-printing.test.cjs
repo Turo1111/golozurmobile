@@ -662,6 +662,50 @@ test('RawBT default receipt bytes and URL dispatch are unchanged from the pre-ex
   assert.equal(h.alerts.length, 0);
 });
 
+test('RawBT keeps the padded price rows and long tickets split into budgeted chunks', () => {
+  const h = harness();
+  const ticket = h.load('ticket.js');
+  const shortText = Buffer.from(ticket.buildSaleTicket(provided)).toString('latin1');
+  assert.ok(shortText.includes('1x$12,50'.padEnd(26) + '$12,50\n'));
+  assert.ok(shortText.includes('Total Neto $\n'));
+
+  const items = Array.from({ length: 90 }, (_, index) => ({
+    descripcion: `Producto de prueba ${String(index + 1).padStart(2, '0')}`,
+    cantidad: index + 1, total: (index + 1) * 100, precioUnitario: 100,
+  }));
+  const longTicket = {
+    cliente: 'Yeni', fecha: new Date('2026-12-04T02:44:56.487Z'), items,
+    total: items.reduce((sum, item) => sum + item.total, 0),
+  };
+  const bytes = ticket.buildSaleTicket(longTicket);
+  const chunks = ticket.splitRawBTTicket(bytes);
+  assert.ok(chunks.length > 1, '90 items must need more than one RawBT signal');
+  assert.ok(chunks.every((chunk) => chunk.bytes.length <= ticket.RAWBT_JOB_BUDGET_BYTES));
+  assert.deepEqual(Buffer.concat(chunks.map((chunk) => Buffer.from(chunk.bytes))), Buffer.from(bytes));
+  assert.ok(Buffer.from(bytes).toString('latin1').includes('PRODUCTO DE PRUEBA 90\n'));
+  assert.equal(Buffer.from(bytes).subarray(-4).toString('hex'), '1d564200');
+});
+
+test('RawBT long tickets send one signal per chunk with a drain pause between them', async () => {
+  const clock = controlledClock();
+  const h = harness({ clock });
+  const items = Array.from({ length: 90 }, (_, index) => ({
+    descripcion: `Producto de prueba ${String(index + 1).padStart(2, '0')}`,
+    cantidad: index + 1, total: (index + 1) * 100, precioUnitario: 100,
+  }));
+  const sale = {
+    cliente: 'Yeni', fecha: new Date('2026-12-04T02:44:56.487Z'), items,
+    total: items.reduce((sum, item) => sum + item.total, 0),
+  };
+  const result = await clock.settle(h.load('printSaleTicket.js').printSaleTicket({ mode: 'provided', provided: sale }));
+  assert.deepEqual(result, { status: 'printed' });
+  assert.ok(h.urls.length > 1, 'chunked ticket must produce more than one RawBT handoff');
+  const sentBytes = Buffer.concat(h.urls.map((url) => Buffer.from(url.replace(/^rawbt:base64,/, ''), 'base64')));
+  assert.deepEqual(sentBytes, Buffer.from(h.load('ticket.js').buildSaleTicket(sale)));
+  assert.ok(clock.now >= h.load('printSaleTicket.js').RAWBT_CHUNK_SETTLE_MS);
+  assert.equal(clock.pendingTimers, 0);
+});
+
 test('RawBT delivery failure remains an error with its existing installation feedback', async () => {
   const h = harness({ rawbtError: true });
   assert.deepEqual(await h.load('printSaleTicket.js').printSaleTicket({ mode: 'provided', provided }), { status: 'error', reason: 'rawbt' });
