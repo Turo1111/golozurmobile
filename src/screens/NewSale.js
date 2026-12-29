@@ -1,4 +1,4 @@
-import { ActivityIndicator, FlatList, Pressable, SafeAreaView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
+import { ActivityIndicator, FlatList, Modal, Pressable, SafeAreaView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useAppDispatch, useAppSelector } from '../redux/hook';
 import { getUser } from '../redux/userSlice';
@@ -103,6 +103,7 @@ export default function NewSale({ navigation, route }) {
   const [createdSaleId, setCreatedSaleId] = useState(null)
   // Sesión de importación de texto pegada, si esta venta vino de "Pegar pedido".
   const [importSessionId, setImportSessionId] = useState(null)
+  const [pendingImport, setPendingImport] = useState(null)
   const postingSaleRef = useRef(false)
   const today = new Date()
   //const { data: offlineStorage, saveData: setOfflineStorage } = useLocalStorage(true, 'offlineStorage')
@@ -115,10 +116,7 @@ export default function NewSale({ navigation, route }) {
   const search = useInputValue('', '')
   const porcentaje = useInputValue('0', 'number')
 
-  // Pedido importado desde texto pegado (pantalla ImportOrder): carga líneas y cliente al carrito.
-  useEffect(() => {
-    const importOrder = route?.params?.importOrder
-    if (!importOrder) return
+  const applyImportOrder = (importOrder) => {
     const items = Array.isArray(importOrder.items) ? importOrder.items : []
     setLineaVenta(items.map((item) => {
       const precioUnitario = Number(item.precioUnitario) || 0
@@ -135,6 +133,29 @@ export default function NewSale({ navigation, route }) {
     if (importOrder.clienteId) setIdCliente(importOrder.clienteId)
     if (importOrder.clienteNombre) cliente.setValue(importOrder.clienteNombre)
     setImportSessionId(importOrder.sessionId || null)
+  }
+
+  const cancelReplaceCart = () => {
+    setPendingImport(null)
+    navigation.setParams({ importOrder: undefined })
+  }
+
+  const confirmReplaceCart = () => {
+    if (!pendingImport) return
+    applyImportOrder(pendingImport)
+    setPendingImport(null)
+    navigation.setParams({ importOrder: undefined })
+  }
+
+  // Pedido importado desde texto pegado (pantalla ImportOrder): carga líneas y cliente al carrito.
+  useEffect(() => {
+    const importOrder = route?.params?.importOrder
+    if (!importOrder) return
+    if (lineaVenta.length > 0) {
+      setPendingImport(importOrder)
+      return
+    }
+    applyImportOrder(importOrder)
     navigation.setParams({ importOrder: undefined })
   }, [route?.params?.importOrder])
 
@@ -552,6 +573,24 @@ export default function NewSale({ navigation, route }) {
           />
         ]} onCloseSheet={() => setOpenBS(false)} finishSale={postSale} />
       </MyBottomSheet>
+      <Modal visible={Boolean(pendingImport)} transparent animationType="fade" onRequestClose={cancelReplaceCart}>
+        <View style={styles.confirmBackdrop}>
+          <View style={styles.confirmCard}>
+            <Text style={styles.confirmTitle}>Reemplazar carrito</Text>
+            <Text style={styles.confirmText}>
+              El carrito ya tiene {lineaVenta.length} producto{lineaVenta.length !== 1 ? 's' : ''}. Si cargás este pedido pegado, se reemplazan los productos actuales y el cliente por los del pedido.
+            </Text>
+            <View style={styles.confirmActions}>
+              <TouchableOpacity style={[styles.confirmButton, styles.confirmCancel]} onPress={cancelReplaceCart}>
+                <Text style={styles.confirmCancelText}>Cancelar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity style={[styles.confirmButton, styles.confirmAccept]} onPress={confirmReplaceCart}>
+                <Text style={styles.confirmAcceptText}>Reemplazar</Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   )
 }
@@ -712,5 +751,52 @@ const styles = StyleSheet.create({
     fontSize: 13,
     fontWeight: '600',
     marginLeft: 6,
+  },
+  confirmBackdrop: {
+    flex: 1,
+    backgroundColor: 'rgba(15,23,42,0.45)',
+    justifyContent: 'center',
+    padding: 24,
+  },
+  confirmCard: {
+    backgroundColor: '#fff',
+    borderRadius: 16,
+    padding: 18,
+  },
+  confirmTitle: {
+    fontSize: 17,
+    fontWeight: 'bold',
+    color: '#0f172a',
+    marginBottom: 8,
+  },
+  confirmText: {
+    fontSize: 14,
+    color: '#334155',
+    lineHeight: 20,
+  },
+  confirmActions: {
+    flexDirection: 'row',
+    marginTop: 16,
+  },
+  confirmButton: {
+    flex: 1,
+    alignItems: 'center',
+    paddingVertical: 11,
+    borderRadius: 10,
+  },
+  confirmCancel: {
+    backgroundColor: '#f1f5f9',
+    marginRight: 8,
+  },
+  confirmCancelText: {
+    color: '#334155',
+    fontWeight: '700',
+  },
+  confirmAccept: {
+    backgroundColor: '#2563eb',
+  },
+  confirmAcceptText: {
+    color: '#fff',
+    fontWeight: '700',
   },
 });
