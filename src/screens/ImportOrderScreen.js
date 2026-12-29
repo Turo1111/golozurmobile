@@ -58,7 +58,7 @@ export default function ImportOrderScreen({ navigation }) {
   const [showClientPicker, setShowClientPicker] = useState(false)
   const [picker, setPicker] = useState(null)
 
-  const importables = useMemo(() => lineas.filter((line) => line.estado !== 'etiqueta'), [lineas])
+  const importables = useMemo(() => lineas.filter((line) => !line.eliminada && line.estado !== 'etiqueta'), [lineas])
   const pendientes = useMemo(
     () => importables.filter((line) => !line.productoId || !(Number(line.cantidad) > 0) || line.requiereConfirmacion),
     [importables]
@@ -67,7 +67,7 @@ export default function ImportOrderScreen({ navigation }) {
     () => importables.reduce((sum, line) => sum + (Number(line.precioUnitario) || 0) * (Number(line.cantidad) || 0), 0),
     [importables]
   )
-  const ignoradas = lineas.length - importables.length
+  const ignoradas = lineas.filter((line) => !line.eliminada && line.estado === 'etiqueta').length
 
   useEffect(() => {
     if (!session?._id || !idCliente) return
@@ -157,6 +157,32 @@ export default function ImportOrderScreen({ navigation }) {
     }
   }
 
+  const aceptarLinea = (index) => {
+    const line = lineas[index]
+    if (!line || !line.productoId || !line.requiereConfirmacion) return
+    elegirProducto(index, line.productoId)
+  }
+
+  const borrarLinea = async (index) => {
+    const line = lineas[index]
+    if (!line) return
+    setSavingIndex(index)
+    try {
+      const { data } = await updateWhatsappOrderSession(session._id, { lineas: [{ index, eliminada: true }] })
+      applySession(data)
+      setQtyDraft((prev) => {
+        if (prev[index] === undefined) return prev
+        const next = { ...prev }
+        delete next[index]
+        return next
+      })
+    } catch (error) {
+      dispatch(setAlert({ message: 'No se pudo borrar la línea. Intentá de nuevo.', type: 'error' }))
+    } finally {
+      setSavingIndex(null)
+    }
+  }
+
   const confirmarCantidad = async (index) => {
     const rawValue = qtyDraft[index]
     if (rawValue === undefined) return
@@ -234,6 +260,7 @@ export default function ImportOrderScreen({ navigation }) {
   }
 
   const renderLine = ({ item, index }) => {
+    if (item.eliminada) return null
     const status = lineStatus(item)
     const colors = STATUS_COLORS[status.key]
     const ignored = status.key === 'ignorada'
@@ -277,9 +304,32 @@ export default function ImportOrderScreen({ navigation }) {
               ) : null}
               {item.presentacion ? <Text style={styles.presText}>{item.presentacion}</Text> : null}
             </View>
-            {item.requiereConfirmacion && item.productoId ? (
-              <Text style={styles.hintText}>Tocá el producto para confirmar o cambiarlo.</Text>
-            ) : null}
+            <View style={styles.actionsRow}>
+              <TouchableOpacity
+                style={[styles.actionButton, styles.actionAccept, (!item.productoId || !item.requiereConfirmacion || saving) && styles.actionButtonDisabled]}
+                onPress={() => aceptarLinea(index)}
+                disabled={saving || !item.productoId || !item.requiereConfirmacion}
+              >
+                <Icon name="check" size={14} color="#fff" />
+                <Text style={styles.actionButtonText}>Aceptar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.actionButton, styles.actionDelete, saving && styles.actionButtonDisabled]}
+                onPress={() => borrarLinea(index)}
+                disabled={saving}
+              >
+                <Icon name="trash-2" size={14} color="#fff" />
+                <Text style={styles.actionButtonText}>Borrar</Text>
+              </TouchableOpacity>
+              <TouchableOpacity
+                style={[styles.actionButton, styles.actionOptions, saving && styles.actionButtonDisabled]}
+                onPress={() => abrirPicker(index)}
+                disabled={saving}
+              >
+                <Icon name="more-horizontal" size={14} color="#fff" />
+                <Text style={styles.actionButtonText}>Otras opciones</Text>
+              </TouchableOpacity>
+            </View>
           </>
         )}
       </View>
@@ -481,7 +531,21 @@ const styles = StyleSheet.create({
   },
   unitText: { marginLeft: 8, fontSize: 12, color: '#334155' },
   presText: { marginLeft: 8, fontSize: 12, color: '#475569' },
-  hintText: { fontSize: 11, color: '#92400e', marginTop: 4 },
+  actionsRow: { flexDirection: 'row', marginTop: 8, gap: 6 },
+  actionButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: 8,
+    paddingVertical: 8,
+    paddingHorizontal: 4
+  },
+  actionAccept: { backgroundColor: '#15803d' },
+  actionDelete: { backgroundColor: '#b91c1c' },
+  actionOptions: { backgroundColor: '#475569' },
+  actionButtonDisabled: { opacity: 0.4 },
+  actionButtonText: { color: '#fff', fontSize: 12, fontWeight: '700', marginLeft: 4 },
   modalHeader: {
     flexDirection: 'row',
     alignItems: 'center',
