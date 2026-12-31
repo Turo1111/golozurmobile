@@ -5,7 +5,8 @@ const ENTITY_PHRASES = {
   CATEGORIE: { existing: 'la categoría', similar: 'a la categoría' },
   PROVIDER: { existing: 'el proveedor', similar: 'al proveedor' },
   CITY: { existing: 'la ciudad', similar: 'a la ciudad' },
-  PRODUCT: { existing: 'el producto', similar: 'al producto' }
+  PRODUCT: { existing: 'el producto', similar: 'al producto' },
+  CLIENT: { existing: 'el cliente', similar: 'al cliente' }
 }
 
 export const isDuplicateResponse = (error) => {
@@ -30,6 +31,12 @@ export const getApiErrorMessage = (error, fallback = 'Ocurrió un error') => {
 }
 
 const describeDuplicate = (data) => {
+  // Clientes: el backend arma un mensaje específico (teléfono / cercanía / ambos).
+  if (data?.error === 'DUPLICATE_CLIENT' && typeof data?.message === 'string' && data.message.trim() !== '') {
+    const message = data.message.trim()
+    return /[.!?]$/.test(message) ? message : `${message}.`
+  }
+
   const entityCode = String(data?.error || '').replace(/^DUPLICATE_/, '')
   const phrase = ENTITY_PHRASES[entityCode] || { existing: 'el registro', similar: 'al registro' }
   const matchType = data?.matchType || (data?.existing ? 'exact' : 'similar')

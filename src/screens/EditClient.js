@@ -16,6 +16,7 @@ import ClienteLocationPicker from '../components/ClienteLocationPicker'
 import FullScreenMapModal from '../components/FullScreenMapModal'
 import PhoneEditor from '../components/PhoneEditor'
 import useClientPhones from '../hooks/useClientPhones'
+import { confirmDuplicate, getApiErrorMessage, isDuplicateResponse } from '../utils/duplicateAlert'
 
 const HEADER_BLUE = '#2563eb';
 
@@ -46,6 +47,35 @@ export default function EditClient({ route, navigation }) {
     const [location, setLocation] = useState(null)
     const [mapVisible, setMapVisible] = useState(false)
 
+    const saveClient = (payload, allowDuplicate = false) => {
+        dispatch(setLoading({ message: 'Actualizando cliente' }))
+        const body = allowDuplicate ? { ...payload, allowDuplicate: true } : payload
+        apiClient.patch(`/client/${id}`, body, {
+            headers: {
+                Authorization: `Bearer ${user.token || userStorage.token}`
+            },
+        })
+            .then(() => {
+                dispatch(clearLoading())
+                dispatch(setAlert({
+                    message: 'Cliente actualizado correctamente',
+                    type: 'success'
+                }))
+                navigation.goBack()
+            })
+            .catch((e) => {
+                dispatch(clearLoading())
+                if (isDuplicateResponse(e)) {
+                    confirmDuplicate({ error: e, onConfirm: () => saveClient(payload, true) })
+                    return
+                }
+                dispatch(setAlert({
+                    message: getApiErrorMessage(e),
+                    type: 'error'
+                }))
+            })
+    }
+
     const formik = useFormik({
         enableReinitialize: true,
         initialValues,
@@ -57,32 +87,12 @@ export default function EditClient({ route, navigation }) {
                 return
             }
 
-            dispatch(setLoading({ message: 'Actualizando cliente' }))
             const payload = {
                 ...values,
                 telefonos: flushed.telefonos,
                 telefonoActivo: flushed.telefonoActivo
             }
-            apiClient.patch(`/client/${id}`, payload, {
-                headers: {
-                    Authorization: `Bearer ${user.token || userStorage.token}`
-                },
-            })
-                .then(() => {
-                    dispatch(clearLoading())
-                    dispatch(setAlert({
-                        message: 'Cliente actualizado correctamente',
-                        type: 'success'
-                    }))
-                    navigation.goBack()
-                })
-                .catch((e) => {
-                    dispatch(clearLoading())
-                    dispatch(setAlert({
-                        message: `${e.response?.data?.error || e.response?.data || 'Ocurrio un error'}`,
-                        type: 'error'
-                    }))
-                })
+            saveClient(payload)
         }
     })
 
@@ -134,7 +144,7 @@ export default function EditClient({ route, navigation }) {
             .catch((e) => {
                 dispatch(clearLoading())
                 dispatch(setAlert({
-                    message: `${e.response?.data || 'Ocurrio un error'}`,
+                    message: getApiErrorMessage(e),
                     type: 'error'
                 }))
             })

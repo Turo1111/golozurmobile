@@ -16,6 +16,7 @@ import ClienteLocationPicker from '../components/ClienteLocationPicker'
 import FullScreenMapModal from '../components/FullScreenMapModal'
 import PhoneEditor from '../components/PhoneEditor'
 import useClientPhones from '../hooks/useClientPhones'
+import { confirmDuplicate, getApiErrorMessage, isDuplicateResponse } from '../utils/duplicateAlert'
 
 const HEADER_BLUE = '#2563eb';
 
@@ -33,6 +34,39 @@ export default function NewClient({ navigation }) {
 
     const { hasPermission: hasPermissionCreateClient, isLoading: isLoadingCreateClient } = usePermissionCheck('create_client', () => { })
     const phones = useClientPhones()
+
+    const createClient = (payload, allowDuplicate = false) => {
+        dispatch(setLoading({
+            message: 'Creando cliente'
+        }))
+
+        const body = allowDuplicate ? { ...payload, allowDuplicate: true } : payload
+
+        apiClient.post('/client', body, {
+            headers: {
+                Authorization: `Bearer ${user.token || userStorage.token}`
+            },
+        })
+            .then(() => {
+                dispatch(clearLoading())
+                dispatch(setAlert({
+                    message: 'Cliente creado correctamente',
+                    type: 'success'
+                }))
+                navigation.navigate('Client')
+            })
+            .catch((e) => {
+                dispatch(clearLoading())
+                if (isDuplicateResponse(e)) {
+                    confirmDuplicate({ error: e, onConfirm: () => createClient(payload, true) })
+                    return
+                }
+                dispatch(setAlert({
+                    message: getApiErrorMessage(e),
+                    type: 'error'
+                }))
+            })
+    }
 
     const formik = useFormik({
         initialValues: {
@@ -61,36 +95,12 @@ export default function NewClient({ navigation }) {
                 return
             }
 
-            dispatch(setLoading({
-                message: 'Creando cliente'
-            }))
-
             const payload = {
                 ...values,
                 telefonos: flushed.telefonos,
                 telefonoActivo: flushed.telefonoActivo
             }
-
-            apiClient.post('/client', payload, {
-                headers: {
-                    Authorization: `Bearer ${user.token || userStorage.token}`
-                },
-            })
-                .then(() => {
-                    dispatch(clearLoading())
-                    dispatch(setAlert({
-                        message: 'Cliente creado correctamente',
-                        type: 'success'
-                    }))
-                    navigation.navigate('Client')
-                })
-                .catch((e) => {
-                    dispatch(clearLoading())
-                    dispatch(setAlert({
-                        message: `${e.response?.data?.error || e.response?.data || 'Ocurrio un error'}`,
-                        type: 'error'
-                    }))
-                })
+            createClient(payload)
         }
     })
 

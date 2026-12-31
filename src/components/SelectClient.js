@@ -15,6 +15,7 @@ import FullScreenMapModal from './FullScreenMapModal'
 import PhoneEditor from './PhoneEditor'
 import useClientPhones from '../hooks/useClientPhones'
 import useInternetStatus from '../hooks/useInternetStatus'
+import { confirmDuplicate, getApiErrorMessage, isDuplicateResponse } from '../utils/duplicateAlert'
 import {
     filterCachedClients,
     mergeCachedClients,
@@ -106,6 +107,32 @@ export default function SelectClient({ cliente, setIdCliente, idCliente, hideTit
     const [location, setLocation] = useState(null)
     const [mapVisible, setMapVisible] = useState(false)
 
+    const createClient = async (payload, allowDuplicate = false) => {
+        dispatch(setLoading({ message: 'Creando cliente' }))
+        const body = allowDuplicate ? { ...payload, allowDuplicate: true } : payload
+        try {
+            const { data } = await apiClient.post('/client', body, { headers })
+            dispatch(clearLoading())
+            dispatch(setAlert({ message: 'Cliente creado correctamente', type: 'success' }))
+            const created = data && data._id ? data : { _id: Math.random().toString(36).slice(2), nombreCompleto: payload.nombreCompleto }
+            if (data && data._id) mergeCachedClients([created]).catch(() => {})
+            setClients((prev) => [created, ...prev])
+            handleSelect(created)
+            // Reset y volver a lista
+            formik.resetForm()
+            phones.reset()
+            setLocation(null)
+            setShowCreate(false)
+        } catch (e) {
+            dispatch(clearLoading())
+            if (isDuplicateResponse(e)) {
+                confirmDuplicate({ error: e, onConfirm: () => createClient(payload, true) })
+                return
+            }
+            dispatch(setAlert({ message: getApiErrorMessage(e), type: 'error' }))
+        }
+    }
+
     const formik = useFormik({
         initialValues: {
             nombreCompleto: '',
@@ -129,29 +156,12 @@ export default function SelectClient({ cliente, setIdCliente, idCliente, hideTit
                 return
             }
 
-            dispatch(setLoading({ message: 'Creando cliente' }))
             const payload = {
                 ...values,
                 telefonos: flushed.telefonos,
                 telefonoActivo: flushed.telefonoActivo
             }
-            try {
-                const { data } = await apiClient.post('/client', payload, { headers })
-                dispatch(clearLoading())
-                dispatch(setAlert({ message: 'Cliente creado correctamente', type: 'success' }))
-                const created = data && data._id ? data : { _id: Math.random().toString(36).slice(2), nombreCompleto: values.nombreCompleto }
-                if (data && data._id) mergeCachedClients([created]).catch(() => {})
-                setClients((prev) => [created, ...prev])
-                handleSelect(created)
-                // Reset y volver a lista
-                formik.resetForm()
-                phones.reset()
-                setLocation(null)
-                setShowCreate(false)
-            } catch (e) {
-                dispatch(clearLoading())
-                dispatch(setAlert({ message: `${e.response?.data?.error || e.response?.data || 'Ocurrio un error'}`, type: 'error' }))
-            }
+            await createClient(payload)
         }
     })
 
