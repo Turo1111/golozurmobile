@@ -1,8 +1,7 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   Keyboard,
-  KeyboardAvoidingView,
   Modal,
   Platform,
   Pressable,
@@ -56,6 +55,39 @@ export default function CatalogSelect({
 }) {
   const insets = useSafeAreaInsets();
   const { height: windowHeight } = useWindowDimensions();
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  const [overlayHeight, setOverlayHeight] = useState(0);
+  const keyboardOpenRef = useRef(false);
+  const closedHeightRef = useRef(0);
+
+  // The Modal window on Android is not resized by the keyboard in practice, so the
+  // sheet lifts itself using the reported keyboard height. If a platform does
+  // resize the window (overlay height shrinks), the already-resized portion is
+  // subtracted so the sheet is never lifted twice.
+  useEffect(() => {
+    const showEvent = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
+    const hideEvent = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
+    const showSub = Keyboard.addListener(showEvent, (event) => {
+      keyboardOpenRef.current = true;
+      setKeyboardHeight(Math.max(0, Math.round(event?.endCoordinates?.height ?? 0)));
+    });
+    const hideSub = Keyboard.addListener(hideEvent, () => {
+      keyboardOpenRef.current = false;
+      setKeyboardHeight(0);
+    });
+    return () => {
+      showSub.remove();
+      hideSub.remove();
+    };
+  }, []);
+
+  const handleOverlayLayout = (event) => {
+    const height = event?.nativeEvent?.layout?.height ?? 0;
+    if (height <= 0) return;
+    if (!keyboardOpenRef.current) closedHeightRef.current = height;
+    setOverlayHeight((previous) => (Math.abs(previous - height) > 0.5 ? height : previous));
+  };
+
   const {
     data,
     loading,
@@ -90,8 +122,21 @@ export default function CatalogSelect({
     normalizedQuery !== '' &&
     itemList.some((item) => normalizeSearchText(item?.descripcion || '') === normalizedQuery);
   const canCreate = creatable && normalizedQuery !== '' && !exactMatch;
-  const listMaxHeight = Math.max(200, Math.round(windowHeight * 0.42));
   const hasError = typeof error === 'string' && error.trim() !== '';
+
+  // Layout budget: overlay height (measured in the Modal window) minus whatever the
+  // keyboard still covers after accounting for a possible window resize.
+  const baseOverlayHeight = overlayHeight > 0 ? overlayHeight : windowHeight;
+  const closedHeight = closedHeightRef.current || baseOverlayHeight;
+  const resizeShrink = Math.max(0, closedHeight - baseOverlayHeight);
+  const keyboardLift = Math.max(0, keyboardHeight - resizeShrink);
+  const availableHeight = Math.max(240, baseOverlayHeight - keyboardLift);
+  const sheetMaxHeight = Math.max(220, availableHeight - spacing.xxl);
+  const bottomInset = Math.max(insets.bottom, spacing.lg);
+  const showSelectedBar = renamable && value !== '' && displayLabel !== '';
+  const listChromeHeight = 12 + 60 + 60 + bottomInset + (showSelectedBar ? 64 : 0);
+  const listMaxHeight = Math.max(120, sheetMaxHeight - listChromeHeight);
+  const formMaxHeight = Math.max(160, sheetMaxHeight - (12 + 60 + bottomInset));
 
   const sheetTitle =
     mode === 'create'
@@ -102,6 +147,8 @@ export default function CatalogSelect({
 
   const openSheet = () => {
     if (disabled) return;
+    // A keyboard left open from another field must not cover the sheet.
+    Keyboard.dismiss();
     setQuery('');
     setMode('list');
     setDraft('');
@@ -208,9 +255,7 @@ export default function CatalogSelect({
   };
 
   const renderList = () => {
-    const showEmpty =
-      !loading && !loadError && filtered.length === 0;
-    const showSelectedBar = renamable && value !== '' && displayLabel !== '';
+    const showEmpty = !loading && !loadError && filtered.length === 0;
 
     return (
       <>
@@ -350,7 +395,11 @@ export default function CatalogSelect({
     const isRename = mode === 'rename';
     const submit = () => (isRename ? handleRename() : handleCreate());
     return (
-      <View>
+      <ScrollView
+        style={{ maxHeight: formMaxHeight }}
+        keyboardShouldPersistTaps="handled"
+        showsVerticalScrollIndicator={false}
+      >
         <TextField
           label={isRename ? 'Nuevo nombre' : 'Nombre'}
           required
@@ -386,7 +435,7 @@ export default function CatalogSelect({
           disabled={draft.trim() === ''}
           style={styles.sheetActions}
         />
-      </View>
+      </ScrollView>
     );
   };
 
@@ -446,24 +495,23 @@ export default function CatalogSelect({
         onRequestClose={closeSheet}
         statusBarTranslucent
       >
-        <View style={styles.overlay}>
+        <View style={styles.overlay} onLayout={handleOverlayLayout}>
           <Pressable
             style={styles.backdrop}
             onPress={closeSheet}
             accessibilityRole="button"
             accessibilityLabel="Cerrar selector"
           />
-          <KeyboardAvoidingView
-            style={styles.avoider}
-            behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          <View
+            style={[styles.avoider, { paddingBottom: keyboardLift }]}
             pointerEvents="box-none"
           >
             <View
               style={[
                 styles.sheet,
                 {
-                  paddingBottom: Math.max(insets.bottom, spacing.lg),
-                  maxHeight: Math.round(windowHeight * 0.85),
+                  paddingBottom: bottomInset,
+                  maxHeight: sheetMaxHeight,
                 },
               ]}
             >
@@ -484,7 +532,7 @@ export default function CatalogSelect({
 
               {mode === 'list' ? renderList() : renderForm()}
             </View>
-          </KeyboardAvoidingView>
+          </View>
         </View>
       </Modal>
     </>
