@@ -8,6 +8,7 @@ import io from 'socket.io-client'
 import { setAlert } from '../redux/alertSlice'
 import useLocalStorage from '../hooks/useLocalStorage';
 import Constants from 'expo-constants';
+import { confirmDuplicate, getApiErrorMessage, isDuplicateResponse } from '../utils/duplicateAlert';
 const DB_HOST = Constants.expoConfig?.extra?.DB_HOST;
 
 const { width, height } = Dimensions.get('window');
@@ -70,9 +71,10 @@ export default function InputSelectAdd({ value, onChange, name, path }) {
     setInputValue(event);
   };
 
-  const postValue = () => {
+  const postValue = (allowDuplicate = false) => {
     setLoading2(true)
-    apiClient.post(`/${path}`, { descripcion: inputValue },
+    const payload = allowDuplicate ? { descripcion: inputValue, allowDuplicate: true } : { descripcion: inputValue }
+    apiClient.post(`/${path}`, payload,
       {
         headers: {
           Authorization: `Bearer ${user.token || userStorage.token}` // Agregar el token en el encabezado como "Bearer {token}"
@@ -88,16 +90,23 @@ export default function InputSelectAdd({ value, onChange, name, path }) {
       })
       .catch(e => {
         setLoading2(false)
+        if (isDuplicateResponse(e)) {
+          confirmDuplicate({ error: e, onConfirm: () => postValue(true) })
+          return
+        }
         dispatch(setAlert({
-          message: `${e.response.data.error || 'Ocurrio un error'}`,
+          message: getApiErrorMessage(e),
           type: 'error'
         }))
       })
   }
 
-  const patchValue = () => {
+  const patchValue = (allowDuplicate = false) => {
     setLoading2(true)
-    apiClient.patch(`/${path}/${value}`, { _id: value, descripcion: inputValue },
+    const payload = allowDuplicate
+      ? { _id: value, descripcion: inputValue, allowDuplicate: true }
+      : { _id: value, descripcion: inputValue }
+    apiClient.patch(`/${path}/${value}`, payload,
       {
         headers: {
           Authorization: `Bearer ${user.token || userStorage.token}` // Agregar el token en el encabezado como "Bearer {token}"
@@ -113,8 +122,12 @@ export default function InputSelectAdd({ value, onChange, name, path }) {
       })
       .catch(e => {
         setLoading2(false)
+        if (isDuplicateResponse(e)) {
+          confirmDuplicate({ error: e, onConfirm: () => patchValue(true) })
+          return
+        }
         dispatch(setAlert({
-          message: `${e.response.data.error || 'Ocurrio un error'}`,
+          message: getApiErrorMessage(e),
           type: 'error'
         }))
       })
@@ -206,7 +219,7 @@ export default function InputSelectAdd({ value, onChange, name, path }) {
           loading2 ? (
             <Text style={{ fontSize: 16, fontFamily: 'Cairo-Regular', color: '#7F8487', marginVertical: 5, marginStart: 15 }}>Cargando...</Text>
           ) : (
-            <Pressable style={{ position: 'absolute', right: 10, top: '25%' }} onPress={postValue} >
+            <Pressable style={{ position: 'absolute', right: 10, top: '25%' }} onPress={() => postValue()} >
               <Text style={{ fontSize: 16, fontFamily: 'Cairo-Regular', color: '#7F8487', marginVertical: 5, marginStart: 15 }}>Agregar</Text>
             </Pressable>
           )
@@ -215,7 +228,7 @@ export default function InputSelectAdd({ value, onChange, name, path }) {
             <Text style={{ fontSize: 16, fontFamily: 'Cairo-Regular', color: '#7F8487', marginVertical: 5, marginStart: 15 }}>Cargando...</Text>
           ) : (
             <View style={{ position: 'absolute', right: 10, top: '25%', flexDirection: 'row' }}>
-              <Pressable onPress={patchValue} >
+              <Pressable onPress={() => patchValue()} >
                 <Text style={{ fontSize: 16, fontFamily: 'Cairo-Regular', color: '#7F8487', marginVertical: 5, marginStart: 15 }}>Modificar</Text>
               </Pressable>
               <Pressable onPress={cleanValue} >

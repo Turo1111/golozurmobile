@@ -14,6 +14,7 @@ import useLocalStorage from '../hooks/useLocalStorage'
 import usePermissionCheck from '../hooks/usePermissionCheck'
 import Icon from 'react-native-vector-icons/Feather'
 import { OfflineContext } from '../context.js/contextOffline'
+import { confirmDuplicate, getApiErrorMessage, isDuplicateResponse } from '../utils/duplicateAlert'
 
 const HEADER_BLUE = '#2563eb';
 
@@ -33,6 +34,39 @@ export default function NewProduct({ navigation }) {
     }))
     navigation.goBack()
   })
+
+  const submitProduct = (formValue, allowDuplicate = false) => {
+    dispatch(setLoading({
+      message: `Cargando nuevos productos`
+    }))
+    const payload = allowDuplicate ? { ...formValue, allowDuplicate: true } : formValue
+    apiClient.post(`/product`, payload,
+      {
+        headers: {
+          Authorization: `Bearer ${user.token || userStorage.token}`
+        }
+      })
+      .then(() => {
+        dispatch(setAlert({
+          message: `Producto creada correctamente`,
+          type: 'success'
+        }))
+        dispatch(clearLoading())
+        navigation.goBack()
+      })
+      .catch(e => {
+        console.log('error', e)
+        dispatch(clearLoading())
+        if (isDuplicateResponse(e)) {
+          confirmDuplicate({ error: e, onConfirm: () => submitProduct(formValue, true) })
+          return
+        }
+        dispatch(setAlert({
+          message: getApiErrorMessage(e),
+          type: 'error'
+        }))
+      })
+  }
 
   // 3. Hook de formik
   const formik = useFormik({
@@ -67,31 +101,7 @@ export default function NewProduct({ navigation }) {
         }))
         return
       }
-      dispatch(setLoading({
-        message: `Cargando nuevos productos`
-      }))
-      apiClient.post(`/product`, formValue,
-        {
-          headers: {
-            Authorization: `Bearer ${user.token || userStorage.token}`
-          }
-        })
-        .then((r) => {
-          dispatch(setAlert({
-            message: `Producto creada correctamente`,
-            type: 'success'
-          }))
-          dispatch(clearLoading())
-          navigation.goBack()
-        })
-        .catch(e => {
-          console.log('error', e);
-          dispatch(clearLoading())
-          dispatch(setAlert({
-            message: `${e.response?.data || 'Ocurrio un error'}`,
-            type: 'error'
-          }))
-        })
+      submitProduct(formValue)
     }
   })
 

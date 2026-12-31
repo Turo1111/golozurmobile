@@ -14,6 +14,7 @@ import { TouchableOpacity } from 'react-native'
 import Icon from 'react-native-vector-icons/Feather'
 import { OfflineContext } from '../context.js/contextOffline'
 import Constants from 'expo-constants';
+import { confirmDuplicate, getApiErrorMessage, isDuplicateResponse } from '../utils/duplicateAlert'
 
 const DB_HOST = Constants.expoConfig?.extra?.DB_HOST;
 
@@ -27,6 +28,39 @@ export default function EditProduct({ route, navigation }) {
   const loading = useAppSelector(getLoading)
   const dispatch = useAppDispatch();
   const { offline } = useContext(OfflineContext)
+
+  const submitProduct = (formValue, allowDuplicate = false) => {
+    dispatch(setLoading({
+      message: `Cargando nuevos productos`
+    }))
+    const payload = allowDuplicate ? { ...formValue, allowDuplicate: true } : formValue
+    apiClient.patch(`/product/${id}`, payload,
+      {
+        headers: {
+          Authorization: `Bearer ${user.token || userStorage.token}` // Agregar el token en el encabezado como "Bearer {token}"
+        }
+      })
+      .then(async (r) => {
+        dispatch(setAlert({
+          message: `Producto modificado correctamente`,
+          type: 'success'
+        }))
+        dispatch(clearLoading())
+        navigation.navigate('Product')
+      })
+      .catch(e => {
+        console.log('error', e)
+        dispatch(clearLoading())
+        if (isDuplicateResponse(e)) {
+          confirmDuplicate({ error: e, onConfirm: () => submitProduct(formValue, true) })
+          return
+        }
+        dispatch(setAlert({
+          message: getApiErrorMessage(e),
+          type: 'error'
+        }))
+      })
+  }
 
   const formik = useFormik({
     initialValues: initialValues(details),
@@ -46,31 +80,7 @@ export default function EditProduct({ route, navigation }) {
         }))
         return
       }
-      dispatch(setLoading({
-        message: `Cargando nuevos productos`
-      }))
-      apiClient.patch(`/product/${id}`, formValue,
-        {
-          headers: {
-            Authorization: `Bearer ${user.token || userStorage.token}` // Agregar el token en el encabezado como "Bearer {token}"
-          }
-        })
-        .then(async (r) => {
-          dispatch(setAlert({
-            message: `Producto modificado correctamente`,
-            type: 'success'
-          }))
-          dispatch(clearLoading())
-          navigation.navigate('Product')
-        })
-        .catch(e => {
-          console.log('error', e);
-          dispatch(clearLoading())
-          dispatch(setAlert({
-            message: `${e.response?.data || 'Ocurrio un error'}`,
-            type: 'error'
-          }))
-        })
+      submitProduct(formValue)
     }
   })
 
