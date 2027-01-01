@@ -1,8 +1,9 @@
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native'
+import { ScrollView, StyleSheet, Text, View } from 'react-native'
 import React, { useContext, useEffect, useState } from 'react'
 import Button from '../components/Button'
 import { useFormik } from 'formik'
-import InputSelectAdd from '../components/InputSelectAdd'
+import TextField from '../components/form/TextField'
+import CatalogSelect from '../components/form/CatalogSelect'
 import apiClient from '../utils/client'
 import { useAppDispatch, useAppSelector } from '../redux/hook'
 import { getUser } from '../redux/userSlice'
@@ -19,6 +20,36 @@ import { confirmDuplicate, getApiErrorMessage, isDuplicateResponse } from '../ut
 const DB_HOST = Constants.expoConfig?.extra?.DB_HOST;
 
 const HEADER_BLUE = '#2563eb';
+
+// Prefilled numeric zeros stay hidden so the placeholder (0 / 0.00) shows and
+// the user can type without deleting first.
+const toFieldText = (value) => {
+  if (value === 0 || value === '0' || value === '' || value === null || value === undefined) return ''
+  return String(value)
+}
+
+const validateProduct = (values) => {
+  const errors = {}
+  if (String(values.descripcion ?? '').trim() === '') {
+    errors.descripcion = 'Ingresá la descripción del producto.'
+  }
+  if (!(Number(values.stock) > 0)) {
+    errors.stock = 'Ingresá un stock inicial mayor a 0.'
+  }
+  if (!(Number(values.precioUnitario) > 0)) {
+    errors.precioUnitario = 'Ingresá un precio unitario mayor a 0.'
+  }
+  if (!values.categoria) {
+    errors.categoria = 'Elegí una categoría.'
+  }
+  if (!values.marca) {
+    errors.marca = 'Elegí una marca.'
+  }
+  if (!values.proveedor) {
+    errors.proveedor = 'Elegí un proveedor.'
+  }
+  return errors
+}
 
 export default function EditProduct({ route, navigation }) {
 
@@ -64,22 +95,8 @@ export default function EditProduct({ route, navigation }) {
 
   const formik = useFormik({
     initialValues: initialValues(details),
-    validateOnChange: false,
+    validate: validateProduct,
     onSubmit: (formValue) => {
-      if (formValue.descripcion === '' || formValue.stock <= 0 || formValue.precioUnitario <= 0) {
-        dispatch(setAlert({
-          message: `Falta descripcion o stock o precio unitario `,
-          type: 'warning'
-        }))
-        return
-      }
-      if (formValue.categoria === '' || formValue.proveedor === '' || formValue.marca === '') {
-        dispatch(setAlert({
-          message: `Falta categoria o proveedor o marca `,
-          type: 'warning'
-        }))
-        return
-      }
       submitProduct(formValue)
     }
   })
@@ -131,68 +148,52 @@ export default function EditProduct({ route, navigation }) {
             <Text style={styles.sectionTitle}>Información Básica</Text>
           </View>
 
-          <View style={styles.fieldContainer}>
-            <Text style={styles.fieldLabel}>Descripción del Producto *</Text>
-            <TextInput
-              placeholder="Ej: Coca Cola 350ml"
-              style={styles.input}
-              value={formik.values.descripcion}
-              onChangeText={(text) => formik.setFieldValue('descripcion', text)}
-            />
-          </View>
+          <TextField
+            label="Descripción del producto"
+            required
+            placeholder="Ej: Coca Cola 350 ml"
+            value={formik.values.descripcion}
+            onChangeText={(text) => formik.setFieldValue('descripcion', text)}
+            error={formik.submitCount > 0 ? formik.errors.descripcion : undefined}
+          />
 
-          <View style={styles.fieldContainer}>
-            <Text style={styles.fieldLabel}>Stock Inicial *</Text>
-            <TextInput
-              placeholder="0"
-              style={styles.input}
-              value={formik.values.stock}
-              keyboardType="numeric"
-              onChangeText={(text) => formik.setFieldValue('stock', text)}
-            />
-          </View>
+          <TextField
+            variant="numeric"
+            label="Stock inicial"
+            required
+            placeholder="0"
+            value={toFieldText(formik.values.stock)}
+            onChangeText={(text) => formik.setFieldValue('stock', text)}
+            error={formik.submitCount > 0 ? formik.errors.stock : undefined}
+          />
 
-          <View style={styles.fieldContainer}>
-            <Text style={styles.fieldLabel}>Precio Unitario *</Text>
-            <View style={styles.priceInputContainer}>
-              <Text style={styles.currencySymbol}>$</Text>
-              <TextInput
-                placeholder="0.00"
-                style={styles.priceInput}
-                value={formik.values.precioUnitario}
-                keyboardType="numeric"
-                onChangeText={(text) => formik.setFieldValue('precioUnitario', text)}
-              />
-            </View>
-          </View>
+          <TextField
+            variant="currency"
+            label="Precio unitario"
+            required
+            placeholder="0.00"
+            value={toFieldText(formik.values.precioUnitario)}
+            onChangeText={(text) => formik.setFieldValue('precioUnitario', text)}
+            error={formik.submitCount > 0 ? formik.errors.precioUnitario : undefined}
+          />
 
-          <View style={styles.fieldContainer}>
-            <Text style={styles.fieldLabel}>Precio de compra</Text>
-            <View style={styles.priceInputContainer}>
-              <Text style={styles.currencySymbol}>$</Text>
-              <TextInput
-                placeholder="0.00"
-                style={styles.priceInput}
-                value={formik.values.precioCompra}
-                keyboardType="numeric"
-                onChangeText={(text) => formik.setFieldValue('precioCompra', text)}
-              />
-            </View>
-          </View>
+          <TextField
+            variant="currency"
+            label="Precio de compra"
+            placeholder="0.00"
+            helper="Opcional."
+            value={toFieldText(formik.values.precioCompra)}
+            onChangeText={(text) => formik.setFieldValue('precioCompra', text)}
+          />
 
-          <View style={styles.fieldContainer}>
-            <Text style={styles.fieldLabel}>Precio con Descuento (Opcional)</Text>
-            <View style={styles.priceInputContainer}>
-              <Text style={styles.currencySymbol}>$</Text>
-              <TextInput
-                placeholder="0.00"
-                style={styles.priceInput}
-                value={formik.values.precioDescuento}
-                keyboardType="numeric"
-                onChangeText={(text) => formik.setFieldValue('precioDescuento', text)}
-              />
-            </View>
-          </View>
+          <TextField
+            variant="currency"
+            label="Precio con Descuento (Opcional)"
+            placeholder="0.00"
+            helper="Opcional."
+            value={toFieldText(formik.values.precioDescuento)}
+            onChangeText={(text) => formik.setFieldValue('precioDescuento', text)}
+          />
         </View>
 
         {/* CATEGORIZACIÓN */}
@@ -204,44 +205,47 @@ export default function EditProduct({ route, navigation }) {
             <Text style={styles.sectionTitle}>Categorización</Text>
           </View>
 
-          <View style={styles.fieldContainer}>
-            <Text style={styles.fieldLabel}>Categoría *</Text>
-            <InputSelectAdd
-              value={formik.values.NameCategoria}
-              onChange={(id, item) => {
-                formik.setFieldValue('categoria', id)
-                formik.setFieldValue('NameCategoria', item.descripcion)
-              }}
-              name={'Categoría'}
-              path={'categorie'}
-            />
-          </View>
+          <CatalogSelect
+            name="Categoría"
+            path="categorie"
+            creatable
+            renamable
+            required
+            value={formik.values.categoria}
+            label={formik.values.NameCategoria}
+            onChange={(id, item) => {
+              formik.setValues((prev) => ({ ...prev, categoria: id, NameCategoria: item?.descripcion || '' }))
+            }}
+            error={formik.submitCount > 0 ? formik.errors.categoria : undefined}
+          />
 
-          <View style={styles.fieldContainer}>
-            <Text style={styles.fieldLabel}>Marca *</Text>
-            <InputSelectAdd
-              value={formik.values.NameMarca}
-              onChange={(id, item) => {
-                formik.setFieldValue('marca', id)
-                formik.setFieldValue('NameMarca', item.descripcion)
-              }}
-              name={'Marca'}
-              path={'brand'}
-            />
-          </View>
+          <CatalogSelect
+            name="Marca"
+            path="brand"
+            creatable
+            renamable
+            required
+            value={formik.values.marca}
+            label={formik.values.NameMarca}
+            onChange={(id, item) => {
+              formik.setValues((prev) => ({ ...prev, marca: id, NameMarca: item?.descripcion || '' }))
+            }}
+            error={formik.submitCount > 0 ? formik.errors.marca : undefined}
+          />
 
-          <View style={styles.fieldContainer}>
-            <Text style={styles.fieldLabel}>Proveedor *</Text>
-            <InputSelectAdd
-              value={formik.values.NameProveedor}
-              onChange={(id, item) => {
-                formik.setFieldValue('proveedor', id)
-                formik.setFieldValue('NameProveedor', item.descripcion)
-              }}
-              name={'Proveedor'}
-              path={'provider'}
-            />
-          </View>
+          <CatalogSelect
+            name="Proveedor"
+            path="provider"
+            creatable
+            renamable
+            required
+            value={formik.values.proveedor}
+            label={formik.values.NameProveedor}
+            onChange={(id, item) => {
+              formik.setValues((prev) => ({ ...prev, proveedor: id, NameProveedor: item?.descripcion || '' }))
+            }}
+            error={formik.submitCount > 0 ? formik.errors.proveedor : undefined}
+          />
 
         </View>
         {/* Extras */}
@@ -253,25 +257,19 @@ export default function EditProduct({ route, navigation }) {
             <Text style={styles.sectionTitle}>Extras</Text>
           </View>
 
-          <View style={styles.fieldContainer}>
-            <Text style={styles.fieldLabel}>Sabor</Text>
-            <TextInput
-              placeholder="Ej: Sabor del producto"
-              style={styles.input}
-              value={formik.values.sabor}
-              onChangeText={(text) => formik.setFieldValue('sabor', text)}
-            />
-          </View>
+          <TextField
+            label="Sabor"
+            placeholder="Ej: Sabor del producto"
+            value={formik.values.sabor}
+            onChangeText={(text) => formik.setFieldValue('sabor', text)}
+          />
 
-          <View style={styles.fieldContainer}>
-            <Text style={styles.fieldLabel}>Codigo de barras</Text>
-            <TextInput
-              placeholder="Ej: 1234567890"
-              style={styles.input}
-              value={formik.values.codigoBarra}
-              onChangeText={(text) => formik.setFieldValue('codigoBarra', text)}
-            />
-          </View>
+          <TextField
+            label="Código de barras"
+            placeholder="Ej: 1234567890"
+            value={formik.values.codigoBarra}
+            onChangeText={(text) => formik.setFieldValue('codigoBarra', text)}
+          />
 
         </View>
       </ScrollView>
@@ -345,17 +343,6 @@ export default function EditProduct({ route, navigation }) {
 }
 
 const styles = StyleSheet.create({
-  input: {
-    marginVertical: 10,
-    borderWidth: 1,
-    paddingHorizontal: 15,
-    paddingVertical: 5,
-    borderRadius: 10,
-    color: '#7F8487',
-    borderColor: '#D9D9D9',
-    fontSize: 14,
-    backgroundColor: '#fff'
-  },
   headerContainer: {
     backgroundColor: HEADER_BLUE,
     paddingTop: 50,
@@ -421,38 +408,6 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontWeight: 'bold',
     color: '#333',
-  },
-  fieldContainer: {
-    marginBottom: 10,
-    position: 'relative',
-    zIndex: 100,
-  },
-  fieldLabel: {
-    fontSize: 14,
-    color: '#7F8487',
-    marginBottom: 5,
-    fontFamily: 'Cairo-Regular',
-  },
-  priceInputContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#D9D9D9',
-    borderRadius: 10,
-    backgroundColor: '#fff',
-    marginVertical: 10,
-  },
-  currencySymbol: {
-    paddingHorizontal: 15,
-    fontSize: 14,
-    color: '#7F8487',
-  },
-  priceInput: {
-    flex: 1,
-    paddingVertical: 5,
-    paddingHorizontal: 0,
-    fontSize: 14,
-    color: '#7F8487',
   },
   buttonContainer: {
     flexDirection: 'row',

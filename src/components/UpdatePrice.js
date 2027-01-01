@@ -1,8 +1,10 @@
-import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
+import { Text, TouchableOpacity, View } from 'react-native'
 import React from 'react'
 import Button from './Button'
 import ModalContainer from './ModalContainer';
-import InputSelect from './InputSelect';
+import TextField from './form/TextField';
+import CatalogSelect from './form/CatalogSelect';
+import FormField from './form/FormField';
 import { useFormik } from 'formik';
 import { useAppSelector } from '../redux/hook';
 import { getUser } from '../redux/userSlice';
@@ -13,6 +15,24 @@ import useLocalStorage from '../hooks/useLocalStorage';
 import Icon from 'react-native-vector-icons/Feather'
 import { clearLoading, setLoading } from '../redux/loadingSlice';
 
+// Prefilled '0' stays hidden so the placeholder shows and the user can type
+// without deleting first.
+const toFieldText = (value) => {
+  if (value === 0 || value === '0' || value === '' || value === null || value === undefined) return ''
+  return String(value)
+}
+
+const validate = (values) => {
+  const errors = {}
+  if (!(Number(values.porcentaje) > 0)) {
+    errors.porcentaje = 'Ingresá un porcentaje mayor a 0.'
+  }
+  if (!values.categoria && !values.marca && !values.proveedor) {
+    errors.filtros = 'Elegí al menos un filtro.'
+  }
+  return errors
+}
+
 export default function UpdatePrice({ open, onClose, updateQuery }) {
 
   const user = useAppSelector(getUser)
@@ -22,46 +42,38 @@ export default function UpdatePrice({ open, onClose, updateQuery }) {
   const formik = useFormik({
     initialValues: {
       categoria: '',
+      NameCategoria: '',
       proveedor: '',
+      NameProveedor: '',
       marca: '',
+      NameMarca: '',
       porcentaje: '0'
     },
-    validateOnChange: false,
+    validate,
     onSubmit: (formValue) => {
-      if (parseInt(formValue.porcentaje) <= 0) {
-        return dispatch(setAlert({
-          message: 'Porcentaje tiene que ser mayor a 0',
-          type: 'error'
-        }))
-      }
-      if (formValue.categoria !== '' || formValue.marca !== '' || formValue.proveedor !== '') {
-        dispatch(setLoading({
-          message: `Actualizando producto`
-        }))
-        apiClient.patch(`/product`, formValue,
-          {
-            headers: {
-              Authorization: `Bearer ${user.token || userStorage.token}` // Agregar el token en el encabezado como "Bearer {token}"
-            }
-          })
-          .then(async (response) => {
-            await updateQuery()
-            formik.resetForm()
-            onClose(); dispatch(clearLoading())
-          })
-          .catch(e => {
-            console.log("error", e); dispatch(clearLoading())
-            dispatch(setAlert({
-              message: `${e.response?.data || 'Ocurrio un error'}`,
-              type: 'error'
-            }))
-          })
-      } else {
-        return dispatch(setAlert({
-          message: 'Tiene que elegir algun filtro',
-          type: 'error'
-        }))
-      }
+      // Name* keys are only for the visible labels; the API payload keeps its shape.
+      const { NameCategoria, NameProveedor, NameMarca, ...payload } = formValue
+      dispatch(setLoading({
+        message: `Actualizando producto`
+      }))
+      apiClient.patch(`/product`, payload,
+        {
+          headers: {
+            Authorization: `Bearer ${user.token || userStorage.token}` // Agregar el token en el encabezado como "Bearer {token}"
+          }
+        })
+        .then(async (response) => {
+          await updateQuery()
+          formik.resetForm()
+          onClose(); dispatch(clearLoading())
+        })
+        .catch(e => {
+          console.log("error", e); dispatch(clearLoading())
+          dispatch(setAlert({
+            message: `${e.response?.data || 'Ocurrio un error'}`,
+            type: 'error'
+          }))
+        })
     }
   })
 
@@ -73,33 +85,44 @@ export default function UpdatePrice({ open, onClose, updateQuery }) {
       title='Actualizar precios'
       height={'auto'}
     >
-      <InputSelect
+      <CatalogSelect
+        name="Categoría"
+        path="categorie"
         value={formik.values.categoria}
+        label={formik.values.NameCategoria || ''}
         onChange={(id, item) => {
-          formik.setFieldValue('categoria', id)
-          formik.setFieldValue('NameCategoria', item.descripcion)
+          formik.setValues((prev) => ({ ...prev, categoria: id, NameCategoria: item?.descripcion || '' }))
         }}
-        name={'Categoria'} path={'categorie'}
       />
-      <InputSelect
+      <CatalogSelect
+        name="Proveedor"
+        path="provider"
         value={formik.values.proveedor}
+        label={formik.values.NameProveedor || ''}
         onChange={(id, item) => {
-          formik.setFieldValue('proveedor', id)
-          formik.setFieldValue('NameProveedor', item.descripcion)
+          formik.setValues((prev) => ({ ...prev, proveedor: id, NameProveedor: item?.descripcion || '' }))
         }}
-        name={'Proveedor'} path={'provider'}
       />
-      <InputSelect
+      <CatalogSelect
+        name="Marca"
+        path="brand"
         value={formik.values.marca}
+        label={formik.values.NameMarca || ''}
         onChange={(id, item) => {
-          formik.setFieldValue('marca', id)
-          formik.setFieldValue('NameMarca', item.descripcion)
+          formik.setValues((prev) => ({ ...prev, marca: id, NameMarca: item?.descripcion || '' }))
         }}
-        name={'Marca'} path={'brand'}
       />
-      <TextInput placeholder={'Procentaje'} style={styles.input}
-        value={formik.values.porcentaje}
+      {formik.submitCount > 0 && formik.errors.filtros ? (
+        <FormField error={formik.errors.filtros} />
+      ) : null}
+      <TextField
+        variant="numeric"
+        label="Porcentaje"
+        required
+        placeholder="Ej: 10"
+        value={toFieldText(formik.values.porcentaje)}
         onChangeText={(text) => formik.setFieldValue('porcentaje', text)}
+        error={formik.submitCount > 0 ? formik.errors.porcentaje : undefined}
       />
       <View style={{ flexDirection: 'row', justifyContent: 'space-around', marginVertical: 15 }}>
         {/* <Button text={'Cancelar'} onPress={onClose} />
@@ -168,17 +191,3 @@ export default function UpdatePrice({ open, onClose, updateQuery }) {
     </ModalContainer>
   )
 }
-
-const styles = StyleSheet.create({
-  input: {
-    marginVertical: 10,
-    borderWidth: 1,
-    paddingHorizontal: 15,
-    paddingVertical: 5,
-    borderRadius: 10,
-    color: '#7F8487',
-    borderColor: '#D9D9D9',
-    fontSize: 14,
-    backgroundColor: '#fff'
-  }
-})
