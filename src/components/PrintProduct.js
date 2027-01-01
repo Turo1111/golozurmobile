@@ -1,5 +1,6 @@
-import { ScrollView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
+import { ScrollView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import React, { useEffect, useState } from 'react'
+import TextField from './form/TextField'
 import ModalContainer from './ModalContainer'
 import { useAppDispatch, useAppSelector } from '../redux/hook'
 import { clearLoading, setLoading } from '../redux/loadingSlice'
@@ -282,24 +283,15 @@ export default function PrintProduct({ open, onClose }) {
           {
             selectedOption === 'porcentaje' &&
             <View style={{ display: 'flex', flexDirection: 'column' }}>
-              <Text style={{ fontSize: 12, color: 'gray', marginTop: 10 }}>
-                Seleccione el porcentaje de descuento
-              </Text>
-              <View style={{ marginTop: 10 }}>
-                <TextInput
-                  style={{
-                    borderWidth: 1,
-                    borderColor: '#d9d9d9',
-                    borderRadius: 5,
-                    padding: 10,
-                    fontSize: 16
-                  }}
-                  keyboardType="numeric"
-                  placeholder="Ingrese el porcentaje de descuento"
-                  value={discountPercentage}
-                  onChangeText={(text) => setDiscountPercentage(text)}
-                />
-              </View>
+              <TextField
+                label="Porcentaje de descuento"
+                variant="text"
+                keyboardType="numeric"
+                style={styles.discountField}
+                placeholder="Ingrese el porcentaje de descuento"
+                value={String(discountPercentage)}
+                onChangeText={(text) => setDiscountPercentage(text)}
+              />
               <View style={{ display: 'flex', flexDirection: 'column' }}>
                 <Text style={{ fontSize: 12, color: 'gray', marginTop: 10 }}>
                   Categorias en verde se aplica el descuento, en azul con precio normal
@@ -369,6 +361,10 @@ export default function PrintProduct({ open, onClose }) {
 }
 
 const styles = StyleSheet.create({
+  discountField: {
+    marginTop: 10,
+    marginBottom: 0,
+  },
   item: {
     paddingHorizontal: 5,
     paddingVertical: 5,

@@ -1,8 +1,9 @@
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View, TouchableOpacity, TextInput } from 'react-native'
+import { ActivityIndicator, FlatList, Pressable, StyleSheet, Text, View, TouchableOpacity } from 'react-native'
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { clearUser } from '../redux/userSlice';
 import { useAppDispatch } from '../redux/hook';
 import { useInputValue } from '../hooks/useInputValue'
+import SearchField from '../components/form/SearchField'
 import { io } from 'socket.io-client';
 import UpdatePrice from '../components/UpdatePrice';
 import FilterProduct from '../components/FilterProduct';
@@ -286,14 +287,19 @@ export default function Product({ navigation }) {
         </View>
         {/* SEARCH BAR */}
         <View style={styles.searchBarContainer}>
-          <Icon name="search" size={18} color="#7F8487" style={{ marginLeft: 10 }} />
-          <TextInput
-            style={styles.searchInput}
+          <SearchField
+            value={search.value}
+            onChangeText={search.onChangeText}
             placeholder="Buscar productos, categorías, marcas..."
-            placeholderTextColor="#b0b0b0"
-            {...search}
+            accessibilityLabel="Buscar productos, categorías, marcas"
+            style={styles.searchField}
           />
-          <TouchableOpacity onPress={() => setOpenFilter(true)} style={{ marginRight: 10 }}>
+          <TouchableOpacity
+            onPress={() => setOpenFilter(true)}
+            style={styles.filterButton}
+            accessibilityRole="button"
+            accessibilityLabel="Filtrar productos"
+          >
             <Icon name="filter" size={18} color="#7F8487" />
           </TouchableOpacity>
         </View>
@@ -423,22 +429,22 @@ const styles = StyleSheet.create({
     borderRadius: 5,
   },
   searchBarContainer: {
-    backgroundColor: '#fff',
-    borderRadius: 10,
     flexDirection: 'row',
     alignItems: 'center',
+    gap: 8,
     marginTop: 15,
     marginBottom: 10,
-    shadowColor: '#000',
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
   },
-  searchInput: {
+  searchField: {
     flex: 1,
-    height: 40,
-    fontSize: 15,
-    color: '#252525',
-    paddingHorizontal: 10,
+  },
+  filterButton: {
+    width: 48,
+    height: 48,
+    borderRadius: 10,
+    backgroundColor: '#fff',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   headerButtonsRow: {
     flexDirection: 'row',

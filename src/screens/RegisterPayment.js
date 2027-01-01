@@ -7,10 +7,11 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View
 } from 'react-native';
 import ScreenHeader from '../components/ScreenHeader';
+import TextField from '../components/form/TextField';
+import FormField from '../components/form/FormField';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import apiClient from '../utils/client';
 import useInternetStatus from '../hooks/useInternetStatus';
@@ -311,20 +312,19 @@ export default function RegisterPayment({ navigation, route }) {
                 <Text style={styles.fifoRule}>Se aplicará primero a la deuda más antigua.</Text>
 
                 <View style={styles.field}>
-                  <Text style={styles.label}>Importe</Text>
-                  <TextInput
-                    style={[styles.input, fieldErrors.amount && styles.inputError]}
-                    keyboardType="decimal-pad"
+                  <TextField
+                    label="Importe"
+                    variant="currency"
                     value={amount}
                     onChangeText={(value) => {
                       setAmount(value);
                       setFieldErrors((prev) => ({ ...prev, amount: undefined }));
                     }}
                     placeholder="0.00"
-                    placeholderTextColor={COLOR.muted}
+                    error={fieldErrors.amount}
                     accessibilityLabel="Importe"
+                    style={styles.fieldControl}
                   />
-                  {fieldErrors.amount && <Text style={styles.fieldError}>{fieldErrors.amount}</Text>}
                 </View>
 
                 <View style={styles.field}>
@@ -352,33 +352,34 @@ export default function RegisterPayment({ navigation, route }) {
                 {method === 'Efectivo + transferencia' && (
                   <View style={styles.field}>
                     <Text style={styles.label}>Desglose (opcional)</Text>
-                    <View style={styles.splitRow}>
-                      <TextInput
-                        style={[styles.input, styles.splitInput, fieldErrors.split && styles.inputError]}
-                        keyboardType="decimal-pad"
-                        value={cash}
-                        onChangeText={(value) => {
-                          setCash(value);
-                          setFieldErrors((prev) => ({ ...prev, split: undefined }));
-                        }}
-                        placeholder="Efectivo"
-                        placeholderTextColor={COLOR.muted}
-                        accessibilityLabel="Importe en efectivo"
-                      />
-                      <TextInput
-                        style={[styles.input, styles.splitInput, fieldErrors.split && styles.inputError]}
-                        keyboardType="decimal-pad"
-                        value={transfer}
-                        onChangeText={(value) => {
-                          setTransfer(value);
-                          setFieldErrors((prev) => ({ ...prev, split: undefined }));
-                        }}
-                        placeholder="Transferencia"
-                        placeholderTextColor={COLOR.muted}
-                        accessibilityLabel="Importe por transferencia"
-                      />
-                    </View>
-                    {fieldErrors.split && <Text style={styles.fieldError}>{fieldErrors.split}</Text>}
+                    <FormField error={fieldErrors.split} style={styles.splitGroup}>
+                      <View style={styles.splitRow}>
+                        <TextField
+                          variant="currency"
+                          label="Importe en efectivo"
+                          value={cash}
+                          onChangeText={(value) => {
+                            setCash(value);
+                            setFieldErrors((prev) => ({ ...prev, split: undefined }));
+                          }}
+                          placeholder="0.00"
+                          accessibilityLabel="Importe en efectivo"
+                          style={styles.splitField}
+                        />
+                        <TextField
+                          variant="currency"
+                          label="Importe por transferencia"
+                          value={transfer}
+                          onChangeText={(value) => {
+                            setTransfer(value);
+                            setFieldErrors((prev) => ({ ...prev, split: undefined }));
+                          }}
+                          placeholder="0.00"
+                          accessibilityLabel="Importe por transferencia"
+                          style={styles.splitField}
+                        />
+                      </View>
+                    </FormField>
                   </View>
                 )}
 
@@ -454,18 +455,8 @@ const styles = StyleSheet.create({
   balanceOpen: { color: COLOR.danger },
   fifoRule: { color: COLOR.text, fontSize: 14, fontWeight: '600' },
   field: { gap: 6, marginTop: 4 },
-  input: {
-    borderWidth: 1,
-    borderColor: COLOR.border,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    minHeight: 48,
-    color: COLOR.text,
-    backgroundColor: '#fff'
-  },
-  inputError: { borderColor: COLOR.danger },
-  fieldError: { color: COLOR.danger, fontSize: 13 },
+  fieldControl: { marginBottom: 0 },
+  splitGroup: { marginBottom: 0 },
   optionGroup: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
   option: {
     borderWidth: 1,
@@ -480,7 +471,7 @@ const styles = StyleSheet.create({
   optionText: { color: COLOR.text, fontSize: 14 },
   optionTextSelected: { color: COLOR.primary, fontWeight: '700' },
   splitRow: { flexDirection: 'row', gap: 8 },
-  splitInput: { flex: 1 },
+  splitField: { flex: 1, marginBottom: 0 },
   summary: { marginTop: 8, gap: 4, borderTopWidth: 1, borderTopColor: COLOR.border, paddingTop: 10 },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', gap: 12 },
   mutedText: { color: COLOR.muted, fontSize: 14, flexShrink: 1 },

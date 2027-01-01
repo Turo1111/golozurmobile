@@ -5,10 +5,10 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View,
 } from 'react-native';
 import Icon from 'react-native-vector-icons/Feather';
+import TextField from '../form/TextField';
 import MyBottomSheet from '../MyBottomSheet';
 import useUserSalaryCalculator, { USER_SALARY_DEFAULT_PERCENTAGE } from '../../hooks/useUserSalaryCalculator';
 import { normalizeDateInput } from '../../utils/salesStats';
@@ -119,16 +119,16 @@ export function UserSalarySheetContent({
         </View>
 
         <View style={styles.sectionCard}>
-          <Text style={styles.inputLabel}>Porcentaje manual</Text>
-          <TextInput
+          <TextField
+            label="Porcentaje manual"
+            variant="text"
+            keyboardType="numeric"
             value={String(percentage)}
             onChangeText={setPercentage}
-            keyboardType="numeric"
             placeholder="5"
-            placeholderTextColor="#94a3b8"
-            style={styles.textInput}
+            helper="Este porcentaje sólo vive en pantalla y se aplica al cálculo actual."
+            style={styles.percentageField}
           />
-          <Text style={styles.inputHint}>Este porcentaje sólo vive en pantalla y se aplica al cálculo actual.</Text>
         </View>
 
         {showFeedback ? (
@@ -309,21 +309,8 @@ const styles = StyleSheet.create({
     fontSize: 15,
     fontFamily: 'Cairo-Bold',
   },
-  textInput: {
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
-    fontSize: 16,
-    color: '#0f172a',
-    fontFamily: 'Cairo-Regular',
-  },
-  inputHint: {
-    color: '#94a3b8',
-    fontSize: 12,
-    fontFamily: 'Cairo-Regular',
-    marginTop: 8,
+  percentageField: {
+    marginBottom: 0,
   },
   feedbackCard: {
     backgroundColor: '#fee2e2',

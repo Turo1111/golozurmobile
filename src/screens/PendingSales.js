@@ -5,12 +5,12 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useFocusEffect } from '@react-navigation/native';
 import ScreenHeader from '../components/ScreenHeader';
+import SearchField from '../components/form/SearchField';
 import apiClient from '../utils/client';
 
 // CCA-MOB-05: pending sales window. Lists the sales whose delivery or collection is still
@@ -188,17 +188,12 @@ export default function PendingSales({ navigation }) {
 
       {!loading && !loadError && (
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <View style={styles.searchBox}>
-            <Icon name="magnify" size={20} color={COLOR.muted} />
-            <TextInput
-              style={styles.searchInput}
-              value={search}
-              onChangeText={setSearch}
-              placeholder="Buscar cliente"
-              placeholderTextColor={COLOR.muted}
-              accessibilityLabel="Buscar cliente"
-            />
-          </View>
+          <SearchField
+            value={search}
+            onChangeText={setSearch}
+            placeholder="Buscar cliente"
+            accessibilityLabel="Buscar cliente"
+          />
 
           {sales.length > 0 && showFilters && (
             <View style={styles.filters}>
@@ -339,18 +334,6 @@ const styles = StyleSheet.create({
     padding: 12,
     gap: 8
   },
-  searchBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: COLOR.border,
-    paddingHorizontal: 12,
-    minHeight: 48
-  },
-  searchInput: { flex: 1, color: COLOR.text, fontSize: 15 },
   filterLabel: { color: COLOR.text, fontSize: 13, fontWeight: '700', marginTop: 4 },
   chipsRow: { flexDirection: 'row', gap: 8, paddingVertical: 2 },
   chip: {

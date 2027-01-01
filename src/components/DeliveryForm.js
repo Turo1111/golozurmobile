@@ -7,11 +7,12 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View
 } from 'react-native';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import { useNavigation } from '@react-navigation/native';
+import TextField from './form/TextField';
+import FormField from './form/FormField';
 import apiClient from '../utils/client';
 import useInternetStatus from '../hooks/useInternetStatus';
 import useThermalPrintWorkflow from '../hooks/useThermalPrintWorkflow';
@@ -374,10 +375,9 @@ export default function DeliveryForm({ saleId, onClose }) {
 
             {outcome === OUTCOME_PARTIAL && (
               <View style={styles.field}>
-                <Text style={styles.label}>Importe cobrado</Text>
-                <TextInput
-                  style={[styles.input, fieldErrors.amount && styles.inputError]}
-                  keyboardType="decimal-pad"
+                <TextField
+                  label="Importe cobrado"
+                  variant="currency"
                   value={amount}
                   onChangeText={(value) => {
                     setAmount(value);
@@ -385,9 +385,9 @@ export default function DeliveryForm({ saleId, onClose }) {
                   }}
                   accessibilityLabel="Importe cobrado"
                   placeholder="0.00"
-                  placeholderTextColor={COLOR.muted}
+                  error={fieldErrors.amount}
+                  style={styles.fieldControl}
                 />
-                {fieldErrors.amount && <Text style={styles.fieldError}>{fieldErrors.amount}</Text>}
               </View>
             )}
 
@@ -418,33 +418,34 @@ export default function DeliveryForm({ saleId, onClose }) {
             {outcome !== OUTCOME_NONE && method === 'Efectivo + transferencia' && (
               <View style={styles.field}>
                 <Text style={styles.label}>Desglose (opcional)</Text>
-                <View style={styles.splitRow}>
-                  <TextInput
-                    style={[styles.input, styles.splitInput, fieldErrors.split && styles.inputError]}
-                    keyboardType="decimal-pad"
-                    value={cash}
-                    onChangeText={(value) => {
-                      setCash(value);
-                      setFieldErrors((prev) => ({ ...prev, split: undefined }));
-                    }}
-                    placeholder="Efectivo"
-                    placeholderTextColor={COLOR.muted}
-                    accessibilityLabel="Importe en efectivo"
-                  />
-                  <TextInput
-                    style={[styles.input, styles.splitInput, fieldErrors.split && styles.inputError]}
-                    keyboardType="decimal-pad"
-                    value={transfer}
-                    onChangeText={(value) => {
-                      setTransfer(value);
-                      setFieldErrors((prev) => ({ ...prev, split: undefined }));
-                    }}
-                    placeholder="Transferencia"
-                    placeholderTextColor={COLOR.muted}
-                    accessibilityLabel="Importe por transferencia"
-                  />
-                </View>
-                {fieldErrors.split && <Text style={styles.fieldError}>{fieldErrors.split}</Text>}
+                <FormField error={fieldErrors.split} style={styles.splitGroup}>
+                  <View style={styles.splitRow}>
+                    <TextField
+                      variant="currency"
+                      label="Importe en efectivo"
+                      value={cash}
+                      onChangeText={(value) => {
+                        setCash(value);
+                        setFieldErrors((prev) => ({ ...prev, split: undefined }));
+                      }}
+                      placeholder="0.00"
+                      accessibilityLabel="Importe en efectivo"
+                      style={styles.splitField}
+                    />
+                    <TextField
+                      variant="currency"
+                      label="Importe por transferencia"
+                      value={transfer}
+                      onChangeText={(value) => {
+                        setTransfer(value);
+                        setFieldErrors((prev) => ({ ...prev, split: undefined }));
+                      }}
+                      placeholder="0.00"
+                      accessibilityLabel="Importe por transferencia"
+                      style={styles.splitField}
+                    />
+                  </View>
+                </FormField>
               </View>
             )}
 
@@ -525,20 +526,10 @@ const styles = StyleSheet.create({
   optionTextSelected: { color: COLOR.primary, fontWeight: '700' },
   field: { gap: 6, marginTop: 4 },
   label: { color: COLOR.text, fontSize: 14, fontWeight: '600' },
-  input: {
-    borderWidth: 1,
-    borderColor: COLOR.border,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    paddingVertical: 12,
-    minHeight: 48,
-    color: COLOR.text,
-    backgroundColor: '#fff'
-  },
-  inputError: { borderColor: COLOR.danger },
-  fieldError: { color: COLOR.danger, fontSize: 13 },
+  fieldControl: { marginBottom: 0 },
+  splitGroup: { marginBottom: 0 },
   splitRow: { flexDirection: 'row', gap: 8 },
-  splitInput: { flex: 1 },
+  splitField: { flex: 1, marginBottom: 0 },
   summary: { marginTop: 8, gap: 4, borderTopWidth: 1, borderTopColor: COLOR.border, paddingTop: 10 },
   primaryButton: {
     backgroundColor: COLOR.primary,

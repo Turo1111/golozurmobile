@@ -6,11 +6,11 @@ import {
   StyleSheet,
   Switch,
   Text,
-  TextInput,
   TouchableOpacity,
   View
 } from 'react-native'
 import Icon from 'react-native-vector-icons/Feather'
+import TextField from '../components/form/TextField'
 import useRequireAdmin from '../hooks/useRequireAdmin'
 import { createGroup, deleteGroup, getGroup, updateGroup } from '../services/whatsappApi'
 
@@ -193,17 +193,15 @@ export default function WhatsappGroupForm ({ navigation, route }) {
 
       <ScrollView contentContainerStyle={styles.body} keyboardShouldPersistTaps="handled">
         <View style={styles.card}>
-          <Text style={styles.fieldLabel}>Nombre del grupo</Text>
-          <TextInput
-            style={styles.input}
+          <TextField
+            label="Nombre del grupo"
             value={nombre}
             onChangeText={setNombre}
             placeholder="Grupo A"
           />
 
-          <Text style={styles.fieldLabel}>Descripción (opcional)</Text>
-          <TextInput
-            style={styles.input}
+          <TextField
+            label="Descripción (opcional)"
             value={descripcion}
             onChangeText={setDescripcion}
             placeholder="Ruta lunes y jueves"
@@ -227,15 +225,14 @@ export default function WhatsappGroupForm ({ navigation, route }) {
             })}
           </View>
 
-          <Text style={styles.fieldLabel}>Hora de envío (HH:mm)</Text>
-          <TextInput
-            style={styles.input}
+          <TextField
+            label="Hora de envío (HH:mm)"
             value={hora}
             onChangeText={setHora}
             placeholder="10:00"
             keyboardType="numbers-and-punctuation"
+            helper="Hora local de Argentina (America/Argentina/Tucuman)."
           />
-          <Text style={styles.helperText}>Hora local de Argentina (America/Argentina/Tucuman).</Text>
         </View>
 
         <View style={styles.card}>
@@ -246,12 +243,12 @@ export default function WhatsappGroupForm ({ navigation, route }) {
               <Text style={styles.markerButtonText}>Insertar {'{{nombre}}'}</Text>
             </TouchableOpacity>
           </View>
-          <TextInput
-            style={[styles.input, styles.multiline]}
+          <TextField
+            variant="multiline"
             value={mensaje}
             onChangeText={setMensaje}
-            multiline
             placeholder="Hola {{nombre}}, ¿necesitás realizar un pedido?"
+            accessibilityLabel="Cuerpo del mensaje"
           />
 
           <Text style={styles.fieldLabel}>Vista previa</Text>
@@ -330,16 +327,6 @@ const styles = StyleSheet.create({
     shadowRadius: 4
   },
   fieldLabel: { color: '#374151', fontFamily: 'Cairo-Bold', fontSize: 13, marginTop: 10, marginBottom: 5 },
-  input: {
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    borderRadius: 10,
-    padding: 10,
-    fontSize: 14,
-    color: '#111827',
-    backgroundColor: '#fff'
-  },
-  multiline: { minHeight: 110, textAlignVertical: 'top' },
   helperText: { color: '#9CA3AF', fontSize: 11, marginTop: 4 },
   daysRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
   dayChip: {

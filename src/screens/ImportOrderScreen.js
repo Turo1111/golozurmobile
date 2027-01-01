@@ -7,7 +7,6 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View
 } from 'react-native'
@@ -15,6 +14,8 @@ import Icon from 'react-native-vector-icons/Feather'
 import { useAppDispatch } from '../redux/hook'
 import { setAlert } from '../redux/alertSlice'
 import { useInputValue } from '../hooks/useInputValue'
+import TextField from '../components/form/TextField'
+import SearchField from '../components/form/SearchField'
 import SelectClient from '../components/SelectClient'
 import {
   parseWhatsappOrderText,
@@ -460,13 +461,15 @@ export default function ImportOrderScreen({ navigation }) {
             </TouchableOpacity>
             <View style={styles.qtyRow}>
               <Text style={styles.qtyLabel}>Cantidad</Text>
-              <TextInput
-                style={styles.qtyInput}
+              <TextField
+                variant="text"
                 keyboardType="numeric"
                 value={qtyValue}
                 onChangeText={(value) => setQtyDraft((prev) => ({ ...prev, [index]: value.replace(/[^0-9.,]/g, '') }))}
                 onEndEditing={() => confirmarCantidad(index)}
                 editable={!saving}
+                accessibilityLabel="Cantidad"
+                style={styles.qtyField}
               />
               {item.unidad ? (
                 <Text style={styles.unitText}>
@@ -478,19 +481,16 @@ export default function ImportOrderScreen({ navigation }) {
             {item.productoId ? (
               <View style={styles.priceRow}>
                 <Text style={styles.qtyLabel}>Precio</Text>
-                <View style={styles.priceInputWrap}>
-                  <Text style={styles.priceCurrency}>$</Text>
-                  <TextInput
-                    style={styles.priceInput}
-                    keyboardType="decimal-pad"
-                    value={priceValue}
-                    placeholder="0"
-                    placeholderTextColor="#64748b"
-                    onChangeText={(value) => setPrecioDraftValue(index, value.replace(/[^0-9.,]/g, ''))}
-                    onEndEditing={() => confirmarPrecio(index)}
-                    editable={!saving}
-                  />
-                </View>
+                <TextField
+                  variant="currency"
+                  value={priceValue}
+                  placeholder="0"
+                  onChangeText={(value) => setPrecioDraftValue(index, value.replace(/[^0-9.,]/g, ''))}
+                  onEndEditing={() => confirmarPrecio(index)}
+                  editable={!saving}
+                  accessibilityLabel="Precio"
+                  style={styles.priceField}
+                />
                 <Text style={styles.priceUnitText}>por unidad</Text>
               </View>
             ) : null}
@@ -561,15 +561,14 @@ export default function ImportOrderScreen({ navigation }) {
             contentContainerStyle={{ flexGrow: 1 }}
             keyboardShouldPersistTaps="handled"
           >
-            <TextInput
-              style={[styles.textArea, { flexGrow: 1, minHeight: 140 }]}
-              multiline
-              textAlignVertical="top"
+            <TextField
+              label="Texto del pedido"
+              variant="multiline"
               placeholder={'Pegá acá el texto del pedido, por ejemplo:\n5 mani con chocolate\n2 budines\n1 caja de jugo rinde 2'}
-              placeholderTextColor="#94a3b8"
               value={text}
               onChangeText={setText}
               editable={!parsing}
+              style={styles.pasteField}
             />
             <TouchableOpacity style={styles.primaryButton} onPress={analizar} disabled={parsing}>
               {parsing
@@ -646,14 +645,13 @@ export default function ImportOrderScreen({ navigation }) {
             </TouchableOpacity>
           </View>
           <View style={styles.searchRow}>
-            <Icon name="search" size={16} color="#64748b" />
-            <TextInput
-              style={styles.searchInput}
-              placeholder="Buscar producto en el catálogo..."
-              placeholderTextColor="#94a3b8"
+            <SearchField
               value={picker?.query || ''}
+              placeholder="Buscar producto en el catálogo..."
+              accessibilityLabel="Buscar producto en el catálogo"
               onChangeText={(value) => setPicker((prev) => (prev ? { ...prev, query: value, loading: value.trim().length >= 2, results: value.trim().length >= 2 ? prev.results : prev.results } : prev))}
               autoFocus
+              style={styles.searchField}
             />
             {picker?.loading ? <ActivityIndicator size="small" color="#2563eb" /> : null}
           </View>
@@ -706,14 +704,16 @@ export default function ImportOrderScreen({ navigation }) {
                     <Text style={styles.surtidoProductText}>{item.descripcion}</Text>
                     <Text style={styles.surtidoProductPrice}>{formatPrice(item.precioUnitario)}</Text>
                   </View>
-                  <TextInput
-                    style={styles.surtidoQtyInput}
+                  <TextField
+                    variant="text"
                     keyboardType="numeric"
                     placeholder="0"
-                    placeholderTextColor="#94a3b8"
                     value={surtido?.cantidades?.[item.productoId] ?? ''}
                     onChangeText={(value) => setSurtidoCantidad(item.productoId, value)}
                     editable={savingIndex === null}
+                    accessibilityLabel="Cantidad"
+                    style={styles.surtidoQtyField}
+                    inputStyle={styles.surtidoQtyInput}
                   />
                 </View>
               ))}
@@ -767,16 +767,7 @@ const styles = StyleSheet.create({
   },
   clientText: { flex: 1, marginLeft: 8, fontSize: 14, color: '#0f172a' },
   clientPlaceholder: { color: '#94a3b8' },
-  textArea: {
-    backgroundColor: '#fff',
-    borderRadius: 12,
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    padding: 12,
-    fontSize: 15,
-    color: '#0f172a',
-    marginBottom: 10
-  },
+  pasteField: { marginBottom: 10 },
   primaryButton: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -803,31 +794,10 @@ const styles = StyleSheet.create({
   productMissing: { color: '#b91c1c' },
   qtyRow: { flexDirection: 'row', alignItems: 'center', marginTop: 6 },
   qtyLabel: { fontSize: 12, color: '#475569', marginRight: 8, width: 56 },
+  qtyField: { marginBottom: 0, width: 92 },
   priceRow: { flexDirection: 'row', alignItems: 'center', marginTop: 6 },
-  priceInputWrap: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#cbd5e1',
-    borderRadius: 8,
-    backgroundColor: '#fff',
-    paddingHorizontal: 8,
-    minHeight: 38
-  },
-  priceCurrency: { fontSize: 14, color: '#475569' },
-  priceInput: { minWidth: 70, paddingVertical: 6, fontSize: 14, color: '#0f172a' },
+  priceField: { marginBottom: 0, width: 132 },
   priceUnitText: { marginLeft: 8, fontSize: 12, color: '#475569' },
-  qtyInput: {
-    borderWidth: 1,
-    borderColor: '#cbd5e1',
-    borderRadius: 8,
-    backgroundColor: '#fff',
-    width: 70,
-    paddingHorizontal: 8,
-    paddingVertical: 4,
-    fontSize: 14,
-    color: '#0f172a'
-  },
   unitText: { marginLeft: 8, fontSize: 12, color: '#334155' },
   presText: { marginLeft: 8, fontSize: 12, color: '#475569' },
   actionsRow: { flexDirection: 'row', marginTop: 8, gap: 6 },
@@ -870,17 +840,8 @@ const styles = StyleSheet.create({
   },
   surtidoProductText: { fontSize: 14, fontWeight: '600', color: '#0f172a' },
   surtidoProductPrice: { fontSize: 12, color: '#334155', marginTop: 2 },
-  surtidoQtyInput: {
-    width: 70,
-    borderWidth: 1,
-    borderColor: '#cbd5e1',
-    borderRadius: 8,
-    paddingHorizontal: 8,
-    paddingVertical: 6,
-    fontSize: 15,
-    color: '#0f172a',
-    textAlign: 'center'
-  },
+  surtidoQtyField: { marginBottom: 0, width: 76 },
+  surtidoQtyInput: { textAlign: 'center' },
   surtidoFooter: { marginTop: 'auto', borderTopWidth: 1, borderTopColor: '#e2e8f0', padding: 15, backgroundColor: '#f8fafc' },
   surtidoTotalText: { fontSize: 14, fontWeight: '700', color: '#0f172a', marginBottom: 8 },
   modalHeader: {
@@ -898,14 +859,10 @@ const styles = StyleSheet.create({
   searchRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#e2e8f0',
-    borderRadius: 10,
-    margin: 12,
-    paddingHorizontal: 10,
-    backgroundColor: '#fff'
+    gap: 8,
+    margin: 12
   },
-  searchInput: { flex: 1, height: 40, fontSize: 14, color: '#0f172a', marginLeft: 6 },
+  searchField: { flex: 1 },
   productOption: {
     paddingHorizontal: 15,
     paddingVertical: 11,

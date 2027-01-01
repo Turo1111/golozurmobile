@@ -8,11 +8,11 @@ import {
   StyleSheet,
   Switch,
   Text,
-  TextInput,
   TouchableOpacity,
   View
 } from 'react-native'
 import Icon from 'react-native-vector-icons/Feather'
+import TextField from '../components/form/TextField'
 import useRequireAdmin from '../hooks/useRequireAdmin'
 import {
   getServiceState,
@@ -284,27 +284,24 @@ export default function WhatsappServiceConfig ({ navigation }) {
             />
           </View>
 
-          <Text style={styles.fieldLabel}>Pausa entre mensajes (segundos)</Text>
-          <TextInput
-            style={styles.input}
+          <TextField
+            label="Pausa entre mensajes (segundos)"
+            variant="numeric"
             value={delay}
             onChangeText={setDelay}
-            keyboardType="numeric"
             placeholder="10"
           />
 
-          <Text style={styles.fieldLabel}>Ventana de recuperación (horas)</Text>
-          <TextInput
-            style={styles.input}
+          <TextField
+            label="Ventana de recuperación (horas)"
+            variant="numeric"
             value={catchUp}
             onChangeText={setCatchUp}
-            keyboardType="numeric"
             placeholder="3"
           />
 
-          <Text style={styles.fieldLabel}>URL local del worker (opcional, diagnóstico)</Text>
-          <TextInput
-            style={styles.input}
+          <TextField
+            label="URL local del worker (opcional, diagnóstico)"
             value={workerUrl}
             onChangeText={setWorkerUrl}
             autoCapitalize="none"
@@ -324,21 +321,19 @@ export default function WhatsappServiceConfig ({ navigation }) {
             <Text style={styles.cardTitle}>Mensaje de prueba</Text>
           </View>
 
-          <Text style={styles.fieldLabel}>Teléfono destino</Text>
-          <TextInput
-            style={styles.input}
+          <TextField
+            label="Teléfono destino"
             value={testPhone}
             onChangeText={setTestPhone}
             keyboardType="phone-pad"
             placeholder="3816041154"
           />
 
-          <Text style={styles.fieldLabel}>Texto</Text>
-          <TextInput
-            style={[styles.input, styles.multiline]}
+          <TextField
+            label="Texto"
+            variant="multiline"
             value={testMessage}
             onChangeText={setTestMessage}
-            multiline
             placeholder="Mensaje de prueba de Golozur"
           />
 
@@ -487,16 +482,6 @@ const styles = StyleSheet.create({
   secondaryButtonText: { color: HEADER_BLUE, fontFamily: 'Cairo-Bold' },
   switchRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 14 },
   fieldLabel: { color: '#374151', fontFamily: 'Cairo-Bold', fontSize: 13, marginTop: 10, marginBottom: 5 },
-  input: {
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    borderRadius: 10,
-    padding: 10,
-    fontSize: 14,
-    color: '#111827',
-    backgroundColor: '#fff'
-  },
-  multiline: { minHeight: 84, textAlignVertical: 'top' },
   primaryButton: {
     marginTop: 16,
     backgroundColor: HEADER_BLUE,

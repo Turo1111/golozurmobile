@@ -5,11 +5,11 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   View
 } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 import ScreenHeader from '../components/ScreenHeader';
+import SearchField from '../components/form/SearchField';
 import Icon from 'react-native-vector-icons/MaterialCommunityIcons';
 import apiClient from '../utils/client';
 import useInternetStatus from '../hooks/useInternetStatus';
@@ -159,17 +159,12 @@ export default function CurrentAccounts({ navigation }) {
           </View>
         )}
 
-        <View style={styles.searchBox}>
-          <Icon name="magnify" size={20} color={COLOR.muted} />
-          <TextInput
-            style={styles.searchInput}
-            value={query}
-            onChangeText={setQuery}
-            placeholder="Buscar cliente"
-            placeholderTextColor={COLOR.muted}
-            accessibilityLabel="Buscar cliente"
-          />
-        </View>
+        <SearchField
+          value={query}
+          onChangeText={setQuery}
+          placeholder="Buscar cliente"
+          accessibilityLabel="Buscar cliente"
+        />
 
         {hasAccounts && (
           <View style={styles.summaryGrid}>
@@ -299,16 +294,6 @@ const styles = StyleSheet.create({
   container: { flex: 1, backgroundColor: COLOR.background },
   content: { padding: 16, gap: 12 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24, gap: 12 },
-  searchBox: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 8,
-    backgroundColor: COLOR.card,
-    borderRadius: 12,
-    paddingHorizontal: 12,
-    minHeight: 48
-  },
-  searchInput: { flex: 1, color: COLOR.text, fontSize: 15 },
   summaryGrid: { gap: 8 },
   summaryRow: { flexDirection: 'row', gap: 8 },
   summaryCardPrimary: {
