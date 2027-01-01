@@ -1,4 +1,4 @@
-import { ActivityIndicator, FlatList, Modal, Pressable, SafeAreaView, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
+import { ActivityIndicator, FlatList, Modal, Pressable, SafeAreaView, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react'
 import { useAppDispatch, useAppSelector } from '../redux/hook';
 import { getUser } from '../redux/userSlice';
@@ -26,6 +26,8 @@ import useProductListController from '../hooks/useProductListController';
 import useThermalPrintWorkflow from '../hooks/useThermalPrintWorkflow';
 import { writeCachedClients } from '../utils/offlineClients';
 import { convertWhatsappOrderSession } from '../services/whatsappOrderApi';
+import SearchField from '../components/form/SearchField';
+import { colors, control, radius, spacing } from '../theme/tokens';
 
 const DB_HOST = Constants.expoConfig?.extra?.DB_HOST;
 
@@ -475,15 +477,20 @@ export default function NewSale({ navigation, route }) {
           </View>
         </View>
         <View style={styles.searchBarContainer}>
-          <Icon name="search" size={18} color="#7F8487" style={{ marginLeft: 10 }} />
-          <TextInput
-            style={styles.searchInput}
+          <SearchField
+            value={search.value}
+            onChangeText={search.onChangeText}
             placeholder="Buscar productos, categorías, marcas..."
-            placeholderTextColor="#b0b0b0"
-            {...search}
+            accessibilityLabel="Buscar productos, categorías, marcas"
+            style={styles.searchField}
           />
-          <TouchableOpacity onPress={() => setOpenFilter(true)} style={{ marginRight: 10 }}>
-            <Icon name="filter" size={18} color="#7F8487" />
+          <TouchableOpacity
+            onPress={() => setOpenFilter(true)}
+            style={styles.filterButton}
+            accessibilityRole="button"
+            accessibilityLabel="Filtrar productos"
+          >
+            <Icon name="filter" size={18} color={colors.inkMuted} />
           </TouchableOpacity>
         </View>
         <TouchableOpacity style={styles.pasteOrderButton} onPress={() => navigation.navigate('ImportOrder')}>
@@ -614,22 +621,24 @@ const styles = StyleSheet.create({
     height: '100%'
   },
   searchBarContainer: {
-    backgroundColor: '#fff',
-    borderRadius: 10,
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 15,
-    marginBottom: 10,
-    shadowColor: '#000',
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
+    marginTop: spacing.lg,
+    marginBottom: spacing.md,
+    gap: spacing.sm,
   },
-  searchInput: {
+  searchField: {
     flex: 1,
-    height: 40,
-    fontSize: 15,
-    color: '#252525',
-    paddingHorizontal: 10,
+  },
+  filterButton: {
+    width: control.minHeight,
+    height: control.minHeight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
+    backgroundColor: colors.surface,
   },
   productCard: {
     backgroundColor: '#fff',

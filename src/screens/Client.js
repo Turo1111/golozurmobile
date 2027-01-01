@@ -1,4 +1,4 @@
-import { ActivityIndicator, FlatList, StyleSheet, Text, View, TouchableOpacity, TextInput } from 'react-native'
+import { ActivityIndicator, FlatList, StyleSheet, Text, View, TouchableOpacity } from 'react-native'
 import React, { useCallback, useContext, useEffect, useRef, useState } from 'react'
 import { clearUser } from '../redux/userSlice';
 import { useAppDispatch } from '../redux/hook';
@@ -12,6 +12,7 @@ import usePermissionCheck from '../hooks/usePermissionCheck';
 import Icon from 'react-native-vector-icons/Feather';
 import Constants from 'expo-constants';
 import ReadOnlyClientMapModal from '../components/ReadOnlyClientMapModal'
+import SearchField from '../components/form/SearchField'
 import useAdminEntityListController from '../hooks/useAdminEntityListController';
 
 const DB_HOST = Constants.expoConfig?.extra?.DB_HOST;
@@ -374,12 +375,11 @@ export default function Client({ navigation }) {
                 </View>
                 {/* SEARCH BAR */}
                 <View style={styles.searchBarContainer}>
-                    <Icon name="search" size={18} color="#7F8487" style={{ marginLeft: 10 }} />
-                    <TextInput
-                        style={styles.searchInput}
+                    <SearchField
+                        value={search.value}
+                        onChangeText={search.onChangeText}
                         placeholder="Buscar clientes por nombre..."
-                        placeholderTextColor="#b0b0b0"
-                        {...search}
+                        accessibilityLabel="Buscar clientes por nombre"
                     />
                 </View>
                 {/* BOTONES PRINCIPALES */}
@@ -460,22 +460,8 @@ const styles = StyleSheet.create({
         borderRadius: 5,
     },
     searchBarContainer: {
-        backgroundColor: '#fff',
-        borderRadius: 10,
-        flexDirection: 'row',
-        alignItems: 'center',
         marginTop: 15,
         marginBottom: 10,
-        shadowColor: '#000',
-        shadowOpacity: 0.04,
-        shadowRadius: 4,
-    },
-    searchInput: {
-        flex: 1,
-        height: 40,
-        fontSize: 15,
-        color: '#252525',
-        paddingHorizontal: 10,
     },
     headerButtonsRow: {
         flexDirection: 'row',

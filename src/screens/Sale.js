@@ -23,6 +23,7 @@ import useSalesListController from '../hooks/useSalesListController';
 import useThermalPrintWorkflow from '../hooks/useThermalPrintWorkflow';
 import ThermalPrintModal from '../components/ThermalPrintModal';
 import { OfflineContext } from '../context.js/contextOffline';
+import { colors, control, radius, spacing } from '../theme/tokens';
 
 const decodeJWT = (token) => {
   try {
@@ -509,17 +510,24 @@ export default function Sale({ navigation }) {
         </View>
         {/* SEARCH BAR */}
         <View style={styles.searchBarContainer}>
-          <TouchableOpacity onPress={submitSearchToServer} style={styles.searchSubmitButton}>
-            <Icon name="search" size={18} color="#7F8487" />
+          <TouchableOpacity
+            onPress={submitSearchToServer}
+            style={styles.searchSubmitButton}
+            hitSlop={control.hitSlop}
+            accessibilityRole="button"
+            accessibilityLabel="Buscar ventas"
+          >
+            <Icon name="search" size={18} color={colors.inkMuted} />
           </TouchableOpacity>
           <TextInput
             style={styles.searchInput}
             placeholder={showLocal ? "Buscar ventas locales" : (selectedUser ? `Filtrando por: ${selectedUser.nickname}` : "Buscar ventas")}
-            placeholderTextColor="#b0b0b0"
+            placeholderTextColor={colors.inkMuted}
             autoCapitalize="none"
             autoCorrect={false}
             returnKeyType="search"
             onSubmitEditing={submitSearchToServer}
+            accessibilityLabel="Buscar ventas"
             {...search}
           />
           {
@@ -528,7 +536,7 @@ export default function Sale({ navigation }) {
               onPress={() => setShowUserDropdown(!showUserDropdown)}
               style={styles.dropdownButton}
             >
-              <Icon name={showUserDropdown ? "chevron-up" : "chevron-down"} size={18} color="#7F8487" />
+              <Icon name={showUserDropdown ? "chevron-up" : "chevron-down"} size={18} color={colors.inkMuted} />
             </TouchableOpacity>
           }
         </View>
@@ -759,25 +767,29 @@ const styles = StyleSheet.create({
     borderRadius: 5,
   },
   searchBarContainer: {
-    backgroundColor: '#fff',
-    borderRadius: 10,
+    backgroundColor: colors.surface,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderColor: colors.border,
     flexDirection: 'row',
     alignItems: 'center',
-    marginTop: 15,
-    marginBottom: 10,
-    shadowColor: '#000',
-    shadowOpacity: 0.04,
-    shadowRadius: 4,
+    marginTop: spacing.lg,
+    marginBottom: spacing.md,
   },
   searchSubmitButton: {
-    marginLeft: 10,
+    marginLeft: spacing.sm,
+    minHeight: control.minHeight,
+    minWidth: 36,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   searchInput: {
     flex: 1,
-    height: 40,
-    fontSize: 15,
-    color: '#252525',
-    paddingHorizontal: 10,
+    minHeight: control.minHeight,
+    fontSize: 16,
+    color: colors.ink,
+    paddingHorizontal: spacing.sm,
+    paddingVertical: spacing.sm,
   },
   headerButtonsRow: {
     flexDirection: 'row',

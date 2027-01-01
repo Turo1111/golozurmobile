@@ -1,7 +1,6 @@
-import { FlatList, StyleSheet, Text, TextInput, View } from 'react-native'
+import { FlatList, Text, View } from 'react-native'
 import React from 'react'
 import ItemLineaVenta from './ItemLineaVenta'
-import { useInputValue } from '../hooks/useInputValue'
 import Icon from 'react-native-vector-icons/FontAwesome';
 
 
@@ -46,27 +45,6 @@ export default function CartSale({ lineaVenta, total, onClick, upQTY, downQTY, u
           <Icon name="user" size={14} color="#4A7AFF" style={{ marginRight: 4 }} />
           <Text style={{ color: '#222', fontWeight: '600', fontSize: 14 }}> Cliente : {cliente.value ? cliente.value : 'N/A'}</Text>
         </Text>
-        {/* <View style={{
-          borderWidth: 1,
-          borderColor: '#E5EAF2',
-          borderRadius: 12,
-          backgroundColor: '#fff',
-          paddingHorizontal: 12,
-          paddingVertical: 8,
-        }}>
-          <TextInput
-            placeholder="Nombre del cliente (requerido)"
-            placeholderTextColor="#B0B8C1"
-            style={{
-              fontSize: 15,
-              color: '#222',
-              padding: 0,
-              margin: 0,
-              backgroundColor: 'transparent',
-            }}
-            {...cliente}
-          />
-        </View> */}
       </View>
       <View style={{
         backgroundColor: '#eafbe7',
@@ -93,17 +71,3 @@ export default function CartSale({ lineaVenta, total, onClick, upQTY, downQTY, u
     </View>
   )
 }
-
-const styles = StyleSheet.create({
-  input: {
-    marginVertical: 10,
-    borderWidth: 1,
-    paddingHorizontal: 15,
-    paddingVertical: 5,
-    borderRadius: 10,
-    color: '#7F8487',
-    borderColor: '#D9D9D9',
-    fontSize: 14,
-    backgroundColor: '#fff'
-  }
-})

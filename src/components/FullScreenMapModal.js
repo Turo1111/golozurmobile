@@ -1,7 +1,8 @@
 import React, { useEffect, useRef, useState } from 'react'
-import { Alert, Modal, View, Text, TouchableOpacity, StyleSheet, Dimensions, SafeAreaView, TextInput } from 'react-native'
+import { Alert, Modal, View, Text, TouchableOpacity, StyleSheet, Dimensions, SafeAreaView } from 'react-native'
 import Icon from 'react-native-vector-icons/Feather'
 import ClienteLocationPicker from './ClienteLocationPicker'
+import SearchField from './form/SearchField'
 import { NOMINATIM_USER_AGENT, reverseGeocode } from '../utils/location/reverseGeocode'
 
 const SEARCH_FAILURE_MESSAGE = 'No se pudo buscar la dirección. Verifique la conexión e intente nuevamente.'
@@ -127,9 +128,10 @@ export default function FullScreenMapModal({ visible, value, onChange, onClose, 
                     )}
                     {/* Buscador flotante */}
                     <View style={styles.searchFloating}>
-                        <TextInput
-                            style={styles.searchInput}
+                        <SearchField
+                            style={styles.searchField}
                             placeholder="Buscar dirección o ciudad"
+                            accessibilityLabel="Buscar dirección o ciudad"
                             value={searchQuery}
                             onChangeText={setSearchQuery}
                         />
@@ -195,21 +197,13 @@ const styles = StyleSheet.create({
         top: 16,
         left: 10,
         right: 10,
-        backgroundColor: '#fff',
-        borderRadius: 10,
-        borderWidth: 1,
-        borderColor: '#e5e7eb',
-        paddingHorizontal: 10,
-        paddingVertical: 8,
+    },
+    searchField: {
         elevation: 3,
         shadowColor: '#000',
         shadowOffset: { width: 0, height: 1 },
         shadowOpacity: 0.1,
         shadowRadius: 2,
-    },
-    searchInput: {
-        height: 38,
-        color: '#252525'
     },
     resultsContainer: {
         position: 'absolute',

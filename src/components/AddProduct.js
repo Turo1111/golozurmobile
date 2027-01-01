@@ -1,7 +1,8 @@
-import { Pressable, StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
+import { Pressable, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import React, { useEffect, useState } from 'react'
 import ModalContainer from './ModalContainer'
 import Button from './Button'
+import TextField from './form/TextField'
 import usePermissionCheck from '../hooks/usePermissionCheck'
 import Icon from 'react-native-vector-icons/Feather'
 
@@ -95,24 +96,22 @@ export default function AddProduct({ open, onClose, product, addCart }) {
                 {hasPermissionUpdateProduct && (
                     <View style={styles.priceEditContainer}>
                         <Text style={styles.priceEditLabel}>Precio unitario:</Text>
-                        <View style={styles.priceEditInputContainer}>
-                            <Text style={styles.currencySymbol}>$</Text>
-                            <TextInput
-                                placeholder={'0.00'}
-                                style={styles.priceEditInput}
-                                value={precioUnitario.toString()}
-                                onChangeText={(e) => {
-                                    if (e !== '') {
-                                        setPrecioUnitario(prevData => e);
-                                        setTotal(prevData => parseFloat(cantidad) * parseFloat(e))
-                                        return
-                                    }
-                                    setPrecioUnitario(prevData => 0);
+                        <TextField
+                            variant="currency"
+                            placeholder="0.00"
+                            accessibilityLabel="Precio unitario"
+                            style={styles.priceEditField}
+                            value={String(precioUnitario ?? '')}
+                            onChangeText={(e) => {
+                                if (e !== '') {
+                                    setPrecioUnitario(e);
+                                    setTotal(parseFloat(cantidad) * parseFloat(e))
                                     return
-                                }}
-                                keyboardType='numeric'
-                            />
-                        </View>
+                                }
+                                setPrecioUnitario(0);
+                                return
+                            }}
+                        />
                     </View>
                 )}
 
@@ -290,27 +289,9 @@ const styles = StyleSheet.create({
         color: '#333',
         marginRight: 8,
     },
-    priceEditInputContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        borderWidth: 1,
-        borderColor: '#E5E5E5',
-        borderRadius: 8,
-        paddingHorizontal: 10,
-        paddingVertical: 6,
+    priceEditField: {
         flex: 1,
-    },
-    currencySymbol: {
-        fontSize: 16,
-        fontWeight: '600',
-        color: '#4CAF50',
-        marginRight: 4,
-    },
-    priceEditInput: {
-        flex: 1,
-        fontSize: 16,
-        padding: 0,
-        color: '#333',
+        marginBottom: 0,
     },
     subtotalContainer: {
         flexDirection: 'row',

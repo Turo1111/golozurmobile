@@ -7,11 +7,13 @@ import {
   ScrollView,
   StyleSheet,
   Text,
-  TextInput,
   TouchableOpacity,
   View
 } from 'react-native'
 import Icon from 'react-native-vector-icons/Feather'
+import SearchField from '../components/form/SearchField'
+import TextField from '../components/form/TextField'
+import { control, radius } from '../theme/tokens'
 import useRequireAdmin from '../hooks/useRequireAdmin'
 import {
   backfillRegions,
@@ -344,21 +346,12 @@ export default function WhatsappGroupClients ({ navigation, route }) {
       </View>
 
       <View style={styles.filters}>
-        <View style={styles.searchBar}>
-          <Icon name="search" size={16} color="#9CA3AF" />
-          <TextInput
-            style={styles.searchInput}
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Buscar por nombre o teléfono..."
-            placeholderTextColor="#B0B0B0"
-          />
-          {search !== '' && (
-            <TouchableOpacity onPress={() => setSearch('')} style={styles.clearSearch}>
-              <Icon name="x" size={16} color="#9CA3AF" />
-            </TouchableOpacity>
-          )}
-        </View>
+        <SearchField
+          value={search}
+          onChangeText={setSearch}
+          placeholder="Buscar por nombre o teléfono..."
+          accessibilityLabel="Buscar por nombre o teléfono"
+        />
 
         {!!summary && (
           <Text style={styles.summaryText}>
@@ -513,8 +506,8 @@ export default function WhatsappGroupClients ({ navigation, route }) {
             })}
 
             <View style={styles.modalInputRow}>
-              <TextInput
-                style={styles.modalInput}
+              <TextField
+                style={styles.modalInputField}
                 value={modalInput}
                 onChangeText={(value) => {
                   setModalInput(value)
@@ -523,8 +516,14 @@ export default function WhatsappGroupClients ({ navigation, route }) {
                 placeholder="Ej. 3816041154"
                 keyboardType="phone-pad"
                 onSubmitEditing={addModalPhone}
+                accessibilityLabel="Teléfono"
               />
-              <TouchableOpacity style={styles.modalAddButton} onPress={addModalPhone}>
+              <TouchableOpacity
+                style={styles.modalAddButton}
+                onPress={addModalPhone}
+                accessibilityRole="button"
+                accessibilityLabel="Agregar teléfono"
+              >
                 <Icon name="plus" size={18} color="#fff" />
               </TouchableOpacity>
             </View>
@@ -600,15 +599,6 @@ const styles = StyleSheet.create({
   headerTitle: { color: '#fff', fontSize: 19, fontFamily: 'Cairo-Bold' },
   headerSubtitle: { color: '#dbeafe', fontSize: 13, fontFamily: 'Cairo-Regular' },
   filters: { backgroundColor: '#fff', padding: 12, borderBottomWidth: 1, borderBottomColor: '#E5E7EB' },
-  searchBar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    backgroundColor: '#F3F4F6',
-    borderRadius: 10,
-    paddingHorizontal: 10
-  },
-  searchInput: { flex: 1, height: 38, fontSize: 14, color: '#111827' },
-  clearSearch: { padding: 4 },
   summaryText: { color: '#6B7280', fontSize: 11, marginTop: 6 },
   filterRow: { flexDirection: 'row', alignItems: 'center', marginTop: 8 },
   filterLabel: { color: '#6B7280', fontSize: 11, marginTop: 8 },
@@ -718,19 +708,12 @@ const styles = StyleSheet.create({
   modalActiveLabel: { color: WA_GREEN, fontSize: 10, fontFamily: 'Cairo-Bold' },
   modalRemove: { padding: 6 },
   modalInputRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 8 },
-  modalInput: {
-    flex: 1,
-    borderWidth: 1,
-    borderColor: '#E5E7EB',
-    borderRadius: 10,
-    padding: 10,
-    fontSize: 14
-  },
+  modalInputField: { flex: 1, marginBottom: 0 },
   modalAddButton: {
     backgroundColor: HEADER_BLUE,
-    width: 40,
-    height: 40,
-    borderRadius: 10,
+    width: control.minHeight,
+    height: control.minHeight,
+    borderRadius: radius.md,
     alignItems: 'center',
     justifyContent: 'center'
   },

@@ -1,7 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
-import { ActivityIndicator, Alert, StyleSheet, Text, TouchableOpacity, View, TextInput } from 'react-native'
+import { ActivityIndicator, Alert, StyleSheet, Text, TouchableOpacity, View } from 'react-native'
 import Icon from 'react-native-vector-icons/Feather'
 import { WebView } from 'react-native-webview'
+import SearchField from './form/SearchField'
 import { askLocationPermission, getCurrentCoords } from '../utils/location/permissions'
 import { NOMINATIM_USER_AGENT, reverseGeocode } from '../utils/location/reverseGeocode'
 
@@ -264,12 +265,12 @@ export default function ClienteLocationPicker({ value, onChange, readOnly, heigh
             {!readOnly && showSearch && (
                 <View style={styles.searchBoxWrapper}>
                     <View style={styles.searchContainer}>
-                        <TextInput
-                            style={styles.searchInput}
+                        <SearchField
+                            style={styles.searchField}
                             placeholder="Buscar dirección o ciudad"
+                            accessibilityLabel="Buscar dirección o ciudad"
                             value={searchQuery}
                             onChangeText={setSearchQuery}
-                            returnKeyType="search"
                         />
                     </View>
                     {!!searchResults?.length && (
@@ -521,13 +522,8 @@ const styles = StyleSheet.create({
         gap: 8,
         alignItems: 'center'
     },
-    searchInput: {
-        flex: 1,
-        borderWidth: 1,
-        borderColor: '#e5e7eb',
-        borderRadius: 10,
-        padding: 10,
-        backgroundColor: '#fff'
+    searchField: {
+        flex: 1
     },
     searchButton: {
         width: 40,
