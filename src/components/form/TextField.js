@@ -202,8 +202,8 @@ const styles = StyleSheet.create({
     color: colors.inkMuted,
   },
   adornmentButton: {
-    width: 44,
-    minHeight: 44,
+    width: 48,
+    minHeight: 48,
     alignItems: 'center',
     justifyContent: 'center',
     marginRight: -spacing.sm,
