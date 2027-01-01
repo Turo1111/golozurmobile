@@ -134,7 +134,8 @@ export default function CatalogSelect({
   const sheetMaxHeight = Math.max(220, availableHeight - spacing.xxl);
   const bottomInset = Math.max(insets.bottom, spacing.lg);
   const showSelectedBar = renamable && value !== '' && displayLabel !== '';
-  const listChromeHeight = 12 + 60 + 60 + bottomInset + (showSelectedBar ? 64 : 0);
+  const listChromeHeight =
+    12 + 60 + 60 + bottomInset + (creatable ? 60 : 0) + (showSelectedBar ? 64 : 0);
   const listMaxHeight = Math.max(120, sheetMaxHeight - listChromeHeight);
   const formMaxHeight = Math.max(160, sheetMaxHeight - (12 + 60 + bottomInset));
 
@@ -173,8 +174,8 @@ export default function CatalogSelect({
     if (onChange) onChange('', null);
   };
 
-  const startCreate = () => {
-    setDraft(query.trim());
+  const startCreate = (initialText = '') => {
+    setDraft(initialText);
     setSaveError('');
     setMode('create');
   };
@@ -267,6 +268,18 @@ export default function CatalogSelect({
           style={styles.searchField}
         />
 
+        {creatable ? (
+          <Pressable
+            onPress={() => startCreate('')}
+            style={({ pressed }) => [styles.addButton, pressed && styles.rowPressed]}
+            accessibilityRole="button"
+            accessibilityLabel={`Agregar ${name.toLowerCase()}`}
+          >
+            <Feather name="plus-circle" size={18} color={colors.primary} />
+            <Text style={styles.addButtonText}>Agregar {name.toLowerCase()}</Text>
+          </Pressable>
+        ) : null}
+
         {showSelectedBar ? (
           <View style={styles.selectedBar}>
             <View style={styles.selectedInfo}>
@@ -328,7 +341,7 @@ export default function CatalogSelect({
 
                 {canCreate ? (
                   <Pressable
-                    onPress={startCreate}
+                    onPress={() => startCreate(query.trim())}
                     style={({ pressed }) => [styles.createRow, pressed && styles.rowPressed]}
                     accessibilityRole="button"
                     accessibilityLabel={`Crear ${query.trim()}`}
@@ -634,6 +647,21 @@ const styles = StyleSheet.create({
   },
   searchField: {
     marginBottom: spacing.md,
+  },
+  addButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    minHeight: control.minHeight,
+    paddingHorizontal: spacing.md,
+    borderRadius: radius.md,
+    backgroundColor: colors.primarySoft,
+    marginBottom: spacing.md,
+  },
+  addButtonText: {
+    fontFamily: fonts.bold,
+    fontSize: 15,
+    color: colors.primary,
   },
   selectedBar: {
     flexDirection: 'row',
