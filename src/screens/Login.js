@@ -1,5 +1,5 @@
-import { StyleSheet, Text, TextInput, View, ImageBackground, KeyboardAvoidingView, Platform, TouchableOpacity, Image } from 'react-native'
-import React, { useState, useEffect } from 'react'
+import { StyleSheet, Text, View, ImageBackground, KeyboardAvoidingView, Platform, TouchableOpacity, Image } from 'react-native'
+import React, { useEffect } from 'react'
 import { useFormik } from 'formik'
 import Button from '../components/Button'
 import apiClient from '../utils/client'
@@ -11,12 +11,12 @@ import Logo from '../components/Logo'
 import useLocalStorage from '../hooks/useLocalStorage'
 import { LinearGradient } from 'expo-linear-gradient'
 import Icon from 'react-native-vector-icons/Feather'
+import TextField from '../components/form/TextField'
 
 export default function Login({ navigation }) {
     const dispatch = useAppDispatch();
     const user = useAppSelector(getUser);
     const { data: userLocalStorage, saveData, clearData } = useLocalStorage([], 'user')
-    const [secureTextEntry, setSecureTextEntry] = useState(true);
 
     const formik = useFormik({
         initialValues: {
@@ -108,36 +108,22 @@ export default function Login({ navigation }) {
                         <Text style={styles.welcomeSubtitle}>Inicia sesión para continuar</Text>
                     </View>
 
-                    <View style={styles.inputContainer}>
-                        <View style={styles.inputIconContainer}>
-                            <Icon name="user" size={18} color="#7F8487" />
-                        </View>
-                        <TextInput
-                            placeholder="Usuario"
-                            style={styles.input}
-                            value={formik.values.nickname}
-                            onChangeText={(text) => formik.setFieldValue('nickname', text)}
-                        />
-                    </View>
+                    <TextField
+                        label="Usuario"
+                        required
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        value={formik.values.nickname}
+                        onChangeText={(text) => formik.setFieldValue('nickname', text)}
+                    />
 
-                    <View style={styles.inputContainer}>
-                        <View style={styles.inputIconContainer}>
-                            <Icon name="lock" size={18} color="#7F8487" />
-                        </View>
-                        <TextInput
-                            placeholder="Contraseña"
-                            style={styles.input}
-                            value={formik.values.password}
-                            secureTextEntry={secureTextEntry}
-                            onChangeText={(text) => formik.setFieldValue('password', text)}
-                        />
-                        <TouchableOpacity
-                            style={styles.eyeIcon}
-                            onPress={() => setSecureTextEntry(!secureTextEntry)}
-                        >
-                            <Icon name={secureTextEntry ? "eye" : "eye-off"} size={18} color="#7F8487" />
-                        </TouchableOpacity>
-                    </View>
+                    <TextField
+                        label="Contraseña"
+                        required
+                        variant="password"
+                        value={formik.values.password}
+                        onChangeText={(text) => formik.setFieldValue('password', text)}
+                    />
 
                     <TouchableOpacity
                         style={styles.loginButton}
@@ -205,30 +191,6 @@ const styles = StyleSheet.create({
         fontSize: 14,
         fontFamily: 'Cairo-Regular',
         color: '#7F8487',
-    },
-    inputContainer: {
-        flexDirection: 'row',
-        alignItems: 'center',
-        borderWidth: 1,
-        borderColor: '#D9D9D9',
-        borderRadius: 12,
-        marginBottom: 16,
-        backgroundColor: '#fff',
-    },
-    inputIconContainer: {
-        padding: 12,
-        borderRightWidth: 1,
-        borderRightColor: '#EFEFEF',
-    },
-    input: {
-        flex: 1,
-        padding: 12,
-        fontSize: 14,
-        fontFamily: 'Cairo-Regular',
-        color: '#333',
-    },
-    eyeIcon: {
-        padding: 12,
     },
     loginButton: {
         marginTop: 10,

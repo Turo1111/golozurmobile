@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react'
-import { ActivityIndicator, View, Text, TextInput, TouchableOpacity, FlatList, StyleSheet, ScrollView } from 'react-native'
+import { ActivityIndicator, View, Text, TouchableOpacity, FlatList, StyleSheet, ScrollView } from 'react-native'
 import { useAppDispatch, useAppSelector } from '../redux/hook'
 import { getUser } from '../redux/userSlice'
 import { setLoading, clearLoading } from '../redux/loadingSlice'
@@ -13,6 +13,8 @@ import * as Yup from 'yup'
 import ClienteLocationPicker from './ClienteLocationPicker'
 import FullScreenMapModal from './FullScreenMapModal'
 import PhoneEditor from './PhoneEditor'
+import SearchField from './form/SearchField'
+import TextField from './form/TextField'
 import useClientPhones from '../hooks/useClientPhones'
 import useInternetStatus from '../hooks/useInternetStatus'
 import { confirmDuplicate, getApiErrorMessage, isDuplicateResponse } from '../utils/duplicateAlert'
@@ -241,28 +243,13 @@ export default function SelectClient({ cliente, setIdCliente, idCliente, hideTit
                         </View>
                     )}
 
-                    <View style={styles.searchBar}>
-                        <Icon name="search" size={16} color="#64748b" />
-                        <TextInput
-                            style={styles.searchInput}
+                    <View style={styles.searchRow}>
+                        <SearchField
+                            style={{ flex: 1 }}
                             placeholder="Buscar cliente por nombre..."
-                            placeholderTextColor="#64748b"
                             value={search}
                             onChangeText={setSearch}
-                            autoCorrect={false}
-                            returnKeyType="search"
                         />
-                        {search.length > 0 && (
-                            <TouchableOpacity
-                                style={styles.clearButton}
-                                onPress={() => setSearch('')}
-                                accessibilityRole="button"
-                                accessibilityLabel="Limpiar búsqueda"
-                                hitSlop={6}
-                            >
-                                <Icon name="x" size={16} color="#64748b" />
-                            </TouchableOpacity>
-                        )}
                         {hasPermissionCreateClient && (
                             <TouchableOpacity
                                 style={styles.addInline}
@@ -323,22 +310,15 @@ export default function SelectClient({ cliente, setIdCliente, idCliente, hideTit
                                 <Text style={styles.sectionTitle}>Información del Cliente</Text>
                             </View>
 
-                            <View style={styles.fieldContainer}>
-                                <Text style={styles.fieldLabel}>Nombre Completo *</Text>
-                                <TextInput
-                                    style={[
-                                        styles.input,
-                                        formik.errors.nombreCompleto && formik.touched.nombreCompleto && styles.inputError
-                                    ]}
-                                    value={formik.values.nombreCompleto}
-                                    onChangeText={formik.handleChange('nombreCompleto')}
-                                    onBlur={formik.handleBlur('nombreCompleto')}
-                                    placeholder="Ingrese el nombre completo del cliente"
-                                />
-                                {formik.errors.nombreCompleto && formik.touched.nombreCompleto && (
-                                    <Text style={styles.errorText}>{formik.errors.nombreCompleto}</Text>
-                                )}
-                            </View>
+                            <TextField
+                                label="Nombre completo"
+                                required
+                                value={formik.values.nombreCompleto}
+                                onChangeText={formik.handleChange('nombreCompleto')}
+                                onBlur={formik.handleBlur('nombreCompleto')}
+                                placeholder="Ingrese el nombre completo del cliente"
+                                error={formik.touched.nombreCompleto ? formik.errors.nombreCompleto : undefined}
+                            />
 
                             <PhoneEditor
                                 telefonos={phones.telefonos}
@@ -461,49 +441,19 @@ const styles = StyleSheet.create({
         fontWeight: '700',
         color: '#0f172a'
     },
-    searchBar: {
-        backgroundColor: '#fff',
-        borderWidth: 1,
-        borderColor: '#e2e8f0',
-        borderRadius: 12,
+    searchRow: {
         flexDirection: 'row',
         alignItems: 'center',
-        paddingLeft: 12,
-        paddingRight: 4,
-        minHeight: 48,
+        gap: 8,
         marginBottom: 10,
     },
-    searchInput: {
-        flex: 1,
-        height: 46,
-        fontSize: 15,
-        color: '#0f172a',
-        paddingHorizontal: 8,
-        paddingVertical: 0,
-    },
-    clearButton: {
-        width: 36,
-        height: 36,
-        alignItems: 'center',
-        justifyContent: 'center',
-    },
     addInline: {
-        width: 40,
-        height: 40,
-        borderRadius: 10,
-        backgroundColor: '#2563eb',
+        width: 48,
+        height: 48,
+        borderRadius: 12,
+        backgroundColor: '#2366CB',
         alignItems: 'center',
         justifyContent: 'center',
-        marginLeft: 4,
-    },
-    input: {
-        borderWidth: 1,
-        borderColor: '#e5e7eb',
-        borderRadius: 10,
-        padding: 10,
-        fontSize: 14,
-        backgroundColor: '#fff',
-        marginBottom: 8,
     },
     clientRow: {
         backgroundColor: '#fff',
@@ -652,22 +602,6 @@ const styles = StyleSheet.create({
         fontSize: 16,
         fontWeight: 'bold',
         color: '#333',
-    },
-    fieldContainer: {
-        marginBottom: 16,
-    },
-    fieldLabel: {
-        fontSize: 14,
-        color: '#7F8487',
-        marginBottom: 5,
-    },
-    inputError: {
-        borderColor: '#ef4444',
-    },
-    errorText: {
-        color: '#ef4444',
-        fontSize: 12,
-        marginTop: 4,
     },
     telefonoContainer: {
         flexDirection: 'row',

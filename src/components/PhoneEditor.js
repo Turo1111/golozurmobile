@@ -2,6 +2,7 @@ import React from 'react'
 import { StyleSheet, Text, TextInput, TouchableOpacity, View } from 'react-native'
 import Icon from 'react-native-vector-icons/Feather'
 import { normalizeArgentineMobile } from '../utils/phone'
+import { colors, control, fonts, radius, spacing, typography } from '../theme/tokens'
 
 /**
  * Editor de teléfonos con selector de "Activo WhatsApp" (F1-D2 / F1-D3).
@@ -27,12 +28,13 @@ export default function PhoneEditor ({
           value={telefonoInput}
           onChangeText={onChangeInput}
           placeholder="Ej. 3816041154"
+          placeholderTextColor={colors.inkMuted}
           keyboardType="phone-pad"
           onSubmitEditing={onAdd}
           returnKeyType="done"
         />
         <TouchableOpacity style={styles.addButton} onPress={onAdd} accessibilityRole="button" accessibilityLabel="Agregar teléfono">
-          <Icon name="plus" size={18} color="#fff" />
+          <Icon name="plus" size={20} color={colors.onPrimary} />
         </TouchableOpacity>
       </View>
 
@@ -59,7 +61,7 @@ export default function PhoneEditor ({
               <Icon
                 name={isActive ? 'check-circle' : 'circle'}
                 size={18}
-                color={isActive ? '#10B981' : '#9ca3af'}
+                color={isActive ? colors.success : colors.inkMuted}
               />
               <View style={styles.telefonoInfo}>
                 <Text style={[styles.telefonoText, isActive && styles.telefonoActivoText]}>{display}</Text>
@@ -72,7 +74,7 @@ export default function PhoneEditor ({
               accessibilityRole="button"
               accessibilityLabel={`Eliminar ${display}`}
             >
-              <Icon name="trash-2" size={16} color="#ef4444" />
+              <Icon name="trash-2" size={16} color={colors.danger} />
             </TouchableOpacity>
           </View>
         )
@@ -83,60 +85,62 @@ export default function PhoneEditor ({
 
 const styles = StyleSheet.create({
   fieldContainer: {
-    marginBottom: 16
+    marginBottom: spacing.lg
   },
   fieldLabel: {
-    fontSize: 14,
-    color: '#7F8487',
-    marginBottom: 5
+    ...typography.label,
+    marginBottom: spacing.xs + 2
   },
   telefonoContainer: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 8
+    gap: spacing.sm
   },
   telefonoInput: {
     flex: 1,
+    minHeight: control.minHeight,
     borderWidth: 1,
-    borderColor: '#e5e7eb',
-    borderRadius: 10,
-    padding: 10,
-    fontSize: 14,
-    backgroundColor: '#fff'
+    borderColor: colors.border,
+    borderRadius: radius.md,
+    paddingHorizontal: 14,
+    paddingVertical: spacing.sm,
+    fontFamily: fonts.regular,
+    fontSize: 16,
+    color: colors.ink,
+    backgroundColor: colors.surface
   },
   addButton: {
-    backgroundColor: '#2366CB',
-    width: 40,
-    height: 40,
-    borderRadius: 10,
+    backgroundColor: colors.primary,
+    width: control.minHeight,
+    height: control.minHeight,
+    borderRadius: radius.md,
     justifyContent: 'center',
     alignItems: 'center',
     elevation: 2
   },
   errorText: {
-    color: '#ef4444',
-    fontSize: 12,
+    ...typography.helper,
+    color: colors.danger,
     marginTop: 6
   },
   helperText: {
-    color: '#9ca3af',
-    fontSize: 12,
-    marginTop: 8
+    ...typography.helper,
+    marginTop: spacing.sm
   },
   telefonoItem: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: '#f8fafc',
-    paddingVertical: 8,
+    backgroundColor: colors.surfaceMuted,
+    paddingVertical: spacing.sm,
     paddingHorizontal: 10,
-    borderRadius: 8,
-    marginTop: 8,
+    borderRadius: radius.sm,
+    marginTop: spacing.sm,
     borderWidth: 1,
-    borderColor: '#e5e7eb'
+    borderColor: colors.borderSoft
   },
   telefonoItemActive: {
-    borderColor: '#10B981',
-    backgroundColor: '#ECFDF5'
+    borderColor: colors.success,
+    backgroundColor: colors.successSoft
   },
   telefonoSelect: {
     flex: 1,
@@ -145,22 +149,22 @@ const styles = StyleSheet.create({
     paddingVertical: 2
   },
   telefonoInfo: {
-    marginLeft: 8,
+    marginLeft: spacing.sm,
     flex: 1
   },
   telefonoText: {
     fontSize: 14,
-    color: '#475569'
+    color: colors.inkSecondary
   },
   telefonoActivoText: {
-    color: '#065f46',
-    fontWeight: '600'
+    color: colors.success,
+    fontFamily: fonts.bold
   },
   activoBadge: {
-    fontSize: 11,
-    color: '#10B981',
-    marginTop: 2,
-    fontWeight: '600'
+    fontSize: 13,
+    fontFamily: fonts.bold,
+    color: colors.success,
+    marginTop: 2
   },
   removeButtonContainer: {
     padding: 6

@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useContext } from 'react'
-import { View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity } from 'react-native'
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native'
 import { useAppDispatch, useAppSelector } from '../redux/hook'
 import { getUser } from '../redux/userSlice'
 import { setLoading, clearLoading } from '../redux/loadingSlice'
@@ -12,6 +12,9 @@ import * as Yup from 'yup'
 import usePermissionCheck from '../hooks/usePermissionCheck'
 import Icon from 'react-native-vector-icons/Feather'
 import { OfflineContext } from '../context.js/contextOffline'
+import ChoiceChips from '../components/form/ChoiceChips'
+import FormField from '../components/form/FormField'
+import TextField from '../components/form/TextField'
 
 const HEADER_BLUE = '#2563eb';
 
@@ -160,40 +163,25 @@ export default function EditUser({ route, navigation }) {
                         <Text style={styles.sectionTitle}>Información del Usuario</Text>
                     </View>
 
-                    <View style={styles.fieldContainer}>
-                        <Text style={styles.fieldLabel}>Nombre de Usuario *</Text>
-                        <TextInput
-                            style={[
-                                styles.input,
-                                formik.errors.nickname && formik.touched.nickname && styles.inputError
-                            ]}
-                            value={formik.values.nickname}
-                            onChangeText={formik.handleChange('nickname')}
-                            onBlur={formik.handleBlur('nickname')}
-                            placeholder="Ingrese el nombre del usuario"
-                        />
-                        {formik.errors.nickname && formik.touched.nickname && (
-                            <Text style={styles.errorText}>{formik.errors.nickname}</Text>
-                        )}
-                    </View>
+                    <TextField
+                        label="Nombre de usuario"
+                        required
+                        value={formik.values.nickname}
+                        onChangeText={formik.handleChange('nickname')}
+                        onBlur={formik.handleBlur('nickname')}
+                        placeholder="Ingrese el nombre del usuario"
+                        error={formik.touched.nickname ? formik.errors.nickname : undefined}
+                    />
 
-                    <View style={styles.fieldContainer}>
-                        <Text style={styles.fieldLabel}>Contraseña (opcional)</Text>
-                        <TextInput
-                            style={[
-                                styles.input,
-                                formik.errors.password && formik.touched.password && styles.inputError
-                            ]}
-                            value={formik.values.password}
-                            onChangeText={formik.handleChange('password')}
-                            onBlur={formik.handleBlur('password')}
-                            placeholder="Dejar vacío para mantener la contraseña actual"
-                            secureTextEntry
-                        />
-                        {formik.errors.password && formik.touched.password && (
-                            <Text style={styles.errorText}>{formik.errors.password}</Text>
-                        )}
-                    </View>
+                    <TextField
+                        label="Contraseña (opcional)"
+                        variant="password"
+                        value={formik.values.password}
+                        onChangeText={formik.handleChange('password')}
+                        onBlur={formik.handleBlur('password')}
+                        placeholder="Dejar vacío para mantener la contraseña actual"
+                        error={formik.touched.password ? formik.errors.password : undefined}
+                    />
                 </View>
 
                 {/* ASIGNACIÓN DE ROL */}
@@ -205,37 +193,17 @@ export default function EditUser({ route, navigation }) {
                         <Text style={styles.sectionTitle}>Rol de Usuario</Text>
                     </View>
 
-                    <View style={styles.fieldContainer}>
-                        <Text style={styles.fieldLabel}>Seleccione un Rol *</Text>
-                        <View style={styles.roleContainer}>
-                            {roles.map(role => (
-                                <TouchableOpacity
-                                    key={role._id}
-                                    style={[
-                                        styles.roleButton,
-                                        formik.values.role === role._id && styles.roleButtonSelected
-                                    ]}
-                                    onPress={() => {
-                                        if (formik.values.role === role._id) {
-                                            formik.setFieldValue('role', '')
-                                        } else {
-                                            formik.setFieldValue('role', role._id)
-                                        }
-                                    }}
-                                >
-                                    <Text style={[
-                                        styles.roleButtonText,
-                                        formik.values.role === role._id && styles.roleButtonTextSelected
-                                    ]}>
-                                        {role.name}
-                                    </Text>
-                                </TouchableOpacity>
-                            ))}
-                        </View>
-                        {formik.errors.role && formik.touched.role && (
-                            <Text style={styles.errorText}>{formik.errors.role}</Text>
-                        )}
-                    </View>
+                    <FormField
+                        label="Seleccione un rol"
+                        required
+                        error={formik.touched.role ? formik.errors.role : undefined}
+                    >
+                        <ChoiceChips
+                            options={roles.map((role) => ({ value: role._id, label: role.name }))}
+                            value={formik.values.role}
+                            onChange={(value) => formik.setFieldValue('role', value)}
+                        />
+                    </FormField>
                     {/* BOTÓN TOGGLE EJEMPLO */}
                     <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 20 }}>
                         <Text style={{ marginRight: 10 }}>Activo:</Text>
@@ -351,57 +319,6 @@ const styles = StyleSheet.create({
         fontSize: 16,
         fontWeight: 'bold',
         color: '#333',
-    },
-    fieldContainer: {
-        marginBottom: 16,
-    },
-    fieldLabel: {
-        fontSize: 14,
-        color: '#7F8487',
-        marginBottom: 5,
-    },
-    input: {
-        borderWidth: 1,
-        borderColor: '#e5e7eb',
-        borderRadius: 10,
-        padding: 10,
-        fontSize: 14,
-        backgroundColor: '#fff',
-    },
-    inputError: {
-        borderColor: '#ef4444',
-    },
-    errorText: {
-        color: '#ef4444',
-        fontSize: 12,
-        marginTop: 4,
-    },
-    roleContainer: {
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        gap: 8,
-        marginTop: 5,
-    },
-    roleButton: {
-        paddingHorizontal: 16,
-        paddingVertical: 8,
-        borderRadius: 8,
-        borderWidth: 1,
-        borderColor: '#e5e7eb',
-        backgroundColor: '#fff',
-        marginRight: 8,
-        marginBottom: 8,
-    },
-    roleButtonSelected: {
-        backgroundColor: '#2563eb',
-        borderColor: '#2563eb',
-    },
-    roleButtonText: {
-        fontSize: 14,
-        color: '#64748b',
-    },
-    roleButtonTextSelected: {
-        color: '#fff',
     },
     buttonContainer: {
         flexDirection: 'row',

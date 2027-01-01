@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useContext } from 'react'
-import { View, Text, StyleSheet, ScrollView, TouchableOpacity, TextInput } from 'react-native'
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native'
 import { useAppDispatch, useAppSelector } from '../redux/hook'
 import { getUser } from '../redux/userSlice'
 import { setLoading, clearLoading } from '../redux/loadingSlice'
@@ -10,6 +10,7 @@ import Button from '../components/Button'
 import usePermissionCheck from '../hooks/usePermissionCheck'
 import Icon from 'react-native-vector-icons/Feather'
 import { OfflineContext } from '../context.js/contextOffline'
+import TextField from '../components/form/TextField'
 
 const HEADER_BLUE = '#2563eb';
 
@@ -42,6 +43,7 @@ export default function EditRole({ route, navigation }) {
         permissions: [],
         isActive: true
     })
+    const [nameError, setNameError] = useState('')
 
     const { hasPermission: hasPermissionUpdateRole, isLoading: isLoadingUpdateRole } = usePermissionCheck('update_role', () => { })
 
@@ -134,12 +136,10 @@ export default function EditRole({ route, navigation }) {
 
     const handleSubmit = () => {
         if (formData.name === '') {
-            dispatch(setAlert({
-                message: 'El nombre del rol es obligatorio',
-                type: 'error'
-            }))
+            setNameError('El nombre del rol es obligatorio')
             return
         }
+        setNameError('')
 
         dispatch(setLoading({
             message: 'Actualizando rol'
@@ -204,27 +204,25 @@ export default function EditRole({ route, navigation }) {
                         <Text style={styles.sectionTitle}>Información Básica</Text>
                     </View>
 
-                    <View style={styles.fieldContainer}>
-                        <Text style={styles.fieldLabel}>Nombre del Rol *</Text>
-                        <TextInput
-                            style={styles.input}
-                            value={formData.name}
-                            onChangeText={(text) => setFormData(prev => ({ ...prev, name: text }))}
-                            placeholder="Ingrese el nombre del rol"
-                        />
-                    </View>
+                    <TextField
+                        label="Nombre del Rol"
+                        required
+                        value={formData.name}
+                        onChangeText={(text) => {
+                            setFormData(prev => ({ ...prev, name: text }))
+                            if (nameError) setNameError('')
+                        }}
+                        placeholder="Ingrese el nombre del rol"
+                        error={nameError}
+                    />
 
-                    <View style={styles.fieldContainer}>
-                        <Text style={styles.fieldLabel}>Descripción</Text>
-                        <TextInput
-                            style={[styles.input, styles.textArea]}
-                            value={formData.description}
-                            onChangeText={(text) => setFormData(prev => ({ ...prev, description: text }))}
-                            placeholder="Ingrese una descripción para el rol"
-                            multiline
-                            numberOfLines={4}
-                        />
-                    </View>
+                    <TextField
+                        label="Descripción"
+                        variant="multiline"
+                        value={formData.description}
+                        onChangeText={(text) => setFormData(prev => ({ ...prev, description: text }))}
+                        placeholder="Ingrese una descripción para el rol"
+                    />
                 </View>
 
                 {/* PERMISOS */}
@@ -374,26 +372,6 @@ const styles = StyleSheet.create({
         fontSize: 16,
         fontWeight: 'bold',
         color: '#333',
-    },
-    fieldContainer: {
-        marginBottom: 16,
-    },
-    fieldLabel: {
-        fontSize: 14,
-        color: '#7F8487',
-        marginBottom: 5,
-    },
-    input: {
-        borderWidth: 1,
-        borderColor: '#e5e7eb',
-        borderRadius: 10,
-        padding: 10,
-        fontSize: 14,
-        backgroundColor: '#fff',
-    },
-    textArea: {
-        height: 100,
-        textAlignVertical: 'top',
     },
     table: {
         borderWidth: 1,

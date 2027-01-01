@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useContext } from 'react'
-import { View, Text, StyleSheet, ScrollView, TextInput, TouchableOpacity } from 'react-native'
+import { View, Text, StyleSheet, ScrollView, TouchableOpacity } from 'react-native'
 import { useAppDispatch, useAppSelector } from '../redux/hook'
 import { getUser } from '../redux/userSlice'
 import { setLoading, clearLoading } from '../redux/loadingSlice'
@@ -15,6 +15,7 @@ import { OfflineContext } from '../context.js/contextOffline'
 import ClienteLocationPicker from '../components/ClienteLocationPicker'
 import FullScreenMapModal from '../components/FullScreenMapModal'
 import PhoneEditor from '../components/PhoneEditor'
+import TextField from '../components/form/TextField'
 import useClientPhones from '../hooks/useClientPhones'
 import { confirmDuplicate, getApiErrorMessage, isDuplicateResponse } from '../utils/duplicateAlert'
 
@@ -186,23 +187,15 @@ export default function EditClient({ route, navigation }) {
                         <Text style={styles.sectionTitle}>Información del Cliente</Text>
                     </View>
 
-                    <View style={styles.fieldContainer}>
-                        <Text style={styles.fieldLabel}>Nombre Completo *</Text>
-                        <TextInput
-                            style={[
-                                styles.input,
-                                formik.errors.nombreCompleto && formik.touched.nombreCompleto && styles.inputError
-                            ]}
-                            value={formik.values.nombreCompleto}
-                            onChangeText={formik.handleChange('nombreCompleto')}
-                            onBlur={formik.handleBlur('nombreCompleto')}
-                            placeholder="Ingrese el nombre completo del cliente"
-                        />
-                        {formik.errors.nombreCompleto && formik.touched.nombreCompleto && (
-                            <Text style={styles.errorText}>{formik.errors.nombreCompleto}</Text>
-                        )}
-                    </View>
-
+                    <TextField
+                        label="Nombre completo"
+                        required
+                        value={formik.values.nombreCompleto}
+                        onChangeText={formik.handleChange('nombreCompleto')}
+                        onBlur={formik.handleBlur('nombreCompleto')}
+                        placeholder="Ingrese el nombre completo del cliente"
+                        error={formik.touched.nombreCompleto ? formik.errors.nombreCompleto : undefined}
+                    />
 
                     <PhoneEditor
                         telefonos={phones.telefonos}
@@ -346,30 +339,6 @@ const styles = StyleSheet.create({
         fontSize: 16,
         fontWeight: 'bold',
         color: '#333',
-    },
-    fieldContainer: {
-        marginBottom: 16,
-    },
-    fieldLabel: {
-        fontSize: 14,
-        color: '#7F8487',
-        marginBottom: 5,
-    },
-    input: {
-        borderWidth: 1,
-        borderColor: '#e5e7eb',
-        borderRadius: 10,
-        padding: 10,
-        fontSize: 14,
-        backgroundColor: '#fff',
-    },
-    inputError: {
-        borderColor: '#ef4444',
-    },
-    errorText: {
-        color: '#ef4444',
-        fontSize: 12,
-        marginTop: 4,
     },
     telefonoContainer: {
         flexDirection: 'row',
